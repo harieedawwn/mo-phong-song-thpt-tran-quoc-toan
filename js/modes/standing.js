@@ -115,7 +115,9 @@ function drawInc(ctx) {
   const fT = x => half * Math.sin(wt - K * x), fR = x => sg * half * Math.sin(wt - K * (2 * lpx - x));
   if (sT && xi1 > 0) curve(ORG, 2, 0, xi1, fT);
   if (sR && xr0 < lpx) curve(BLU, 2, xr0, lpx, fR);
-  if (sS) curve(SUM, 2.5, 0, lpx, uAt);
+  // the sum exists only where BOTH waves have arrived (x ≥ 2ℓ − ct): incident shows first, then reflected, then the sum
+  const hasS = sS && ct > lpx;
+  if (hasS) curve(SUM, 2.5, xr0, lpx, uAt);
   const dots = (color, x0, x1, f) => {
     ctx.fillStyle = color; ctx.beginPath();
     for (let i = 0; i < N; i += 2) { const x = i * dx; if (x < x0 || x > x1) continue; const y = gy - f(x); ctx.moveTo(xc + x + 2.8, y); ctx.arc(xc + x, y, 2.8, 0, TAU); }
@@ -123,7 +125,7 @@ function drawInc(ctx) {
   };
   if (sT) dots(ORG, 0, xi1, fT);
   if (sR) dots(BLU, xr0, lpx, fR);
-  if (sS) dots(SUM, 0, lpx, uAt);
+  if (hasS) dots(SUM, xr0, lpx, uAt);
   if (sT && ct < lpx) tri(ctx, xc + ct, gy, 1, ORG);
   else if (sR && ct >= lpx && ct < 2 * lpx) tri(ctx, xc + 2 * lpx - ct, gy, -1, BLU);
 }
@@ -304,7 +306,7 @@ function annotate(ctx) {
     const dS = x => (x <= ct ? dT(x) : 0) + (2 * lpx - x <= ct ? dR(x) : 0);
     if (state.stShowT) va(ORG, 0, xi1, dT, vm, uf.T);
     if (state.stShowR) va(BLU, xr0, lpx, dR, vm, uf.R);
-    if (state.stShowS) va(SUM, 0, lpx, dS, 2 * vm, uAt);
+    if (state.stShowS && ct > lpx) va(SUM, xr0, lpx, dS, 2 * vm, uAt);
   }
   if (!(state.stShowT || state.stShowR)) return;
   // reflection phase at the right end (top of the graph row, else between graph and string)
