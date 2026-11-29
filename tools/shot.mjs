@@ -57,6 +57,7 @@ if (args.includes('--perf')) {
     await cdp.send('Emulation.setCPUThrottlingRate', {rate: 4});
     await page.goto(BASE + '#mode=' + mode, {waitUntil: 'load'});
     await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelector('#dlg:not([hidden]) button:not([data-full])')?.click());
     await page.evaluate(() => window.__app?.play?.());
     const fps = await page.evaluate(() => new Promise(res => {
       let n = 0; const t0 = performance.now();
@@ -89,6 +90,9 @@ for (const [vp, w, h, mobile] of VPS) {
     continue;
   }
   await page.waitForTimeout(2500);
+  // start dialog ("Xem toàn màn hình?"): answer "Không" like a user would (it must be visible on every load)
+  const dlgOk = await page.evaluate(() => { const b = document.querySelector('#dlg:not([hidden]) button:not([data-full])'); if (b) b.click(); return !!b || /nodlg=1/.test(location.hash); });
+  if (!dlgOk) problems.push(`[${vp}] start dialog missing`);
   // let the animation run a little so the wave has propagated
   await page.evaluate(() => window.__app?.play?.()).catch(() => {});
   await page.waitForTimeout(2500);

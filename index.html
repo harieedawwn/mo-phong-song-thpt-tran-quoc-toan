@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#d7191f">
+<meta name="theme-color" content="#1a87d6">
 <meta name="description" content="Thí nghiệm mô phỏng sóng 2D – Vật lí 11 (Kết nối tri thức). Trường THPT Trần Quốc Toản (Đồng Tháp).">
 <title>Thí nghiệm mô phỏng sóng – THPT Trần Quốc Toản</title>
 <link rel="preload" href="fonts/be-vietnam-pro-vietnamese-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,24 +13,24 @@
 </head>
 <body>
 <div id="app">
-  <header id="top">
-    <div id="tools" class="panel brk" role="toolbar" aria-label="Công cụ"></div>
-    <div id="title"><h1>THÍ NGHIỆM MÔ PHỎNG SÓNG</h1></div>
-    <div id="school">TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)</div>
-  </header>
-  <div id="tabs" role="tablist" aria-label="Nhóm sóng"></div>
-  <aside id="ctrl" class="panel brk" aria-label="Bảng điều khiển">
-    <div id="grps" class="grps" data-noscroll></div>
-    <nav id="dock" class="dock-tabs" aria-label="Nhóm điều khiển"></nav>
-  </aside>
+  <div id="side">
+    <header id="top"><div id="title"><h1>THÍ NGHIỆM <span>MÔ PHỎNG SÓNG</span></h1></div><div id="school">TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)</div></header>
+    <nav id="tabs" aria-label="Chọn loại sóng"></nav>
+    <aside id="ctrl" class="panel" aria-label="Bảng điều khiển">
+      <div id="grps" class="grps" data-noscroll></div>
+      <nav id="dock" class="dock-tabs" aria-label="Nhóm điều khiển"></nav>
+    </aside>
+    <button type="button" id="side-tab" aria-label="Thu gọn bảng điều khiển" title="Thu gọn bảng điều khiển">‹</button>
+  </div>
   <main id="stage" aria-label="Sân khấu mô phỏng">
     <canvas id="cv" aria-label="Hình mô phỏng sóng"></canvas>
     <div id="play-wrap"></div>
+    <button type="button" id="chip-tab" hidden aria-label="Thu gọn bảng số liệu" title="Thu gọn bảng số liệu">‹</button>
     <button type="button" id="btn-zoom" hidden aria-label="Đặt lại thu phóng" title="Đặt lại thu phóng">1:1</button>
   </main>
 </div>
-<div id="modal" hidden role="dialog" aria-modal="true" aria-label="Hướng dẫn sử dụng">
-  <div class="card"><h2>Cách dùng</h2><ul></ul><button type="button" class="btn">Đã hiểu</button></div>
+<div id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-q">
+  <div class="card"><p id="dlg-q">Xem toàn màn hình?</p><div class="row"><button type="button" class="btn pri" data-full="1">Có</button><button type="button" class="btn">Không</button></div></div>
 </div>
 <noscript><p style="padding:24px;text-align:center">Trang này cần bật JavaScript để chạy thí nghiệm mô phỏng sóng.</p></noscript>
 <script type="module" src="js/main.js"></script>

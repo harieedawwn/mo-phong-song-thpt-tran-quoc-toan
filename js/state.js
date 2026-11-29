@@ -12,7 +12,7 @@ export const state = {
   playing: true,
   slow: 0.005,      // slow-motion factor: simulated seconds per real second
   t: 0,             // simulated physical time since the wave started (s)
-  muted: true,      // sound off on first open; the speaker button turns it on
+  muted: false,     // sound on by default (v7); audio starts after the first click (start dialog)
   track: true,
   lane: 'both',     // waves: both | rope | spring
   // sóng dọc – sóng âm

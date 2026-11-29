@@ -1,11 +1,10 @@
-// DOM helpers + control builders and the app shell (tabs, panels, toolbar, play button).
+// DOM helpers + control builders and the app shell (side column, mode accordion, play bar, start dialog).
 import {state, bus, set} from './state.js';
 import {slowText} from './fmt.js';
 
 export const PATHS = {
-  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>',
-  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
-  shot: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  step: '<path d="M6 5l9 7-9 7z" fill="currentColor"/><path d="M18 5v14"/>',
   vol: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>',
@@ -101,64 +100,93 @@ export const lab = (ic, text, valEl) => h('div', {class: 'lab'}, h('span', {clas
 // A controls group; `tab` is its id in the phone bottom sheet ("wave" | "show").
 export const group = (tab, title, ...nodes) => h('section', {class: 'grp', 'data-grp': tab}, h('h2', {class: 'grp-h', text: title}), ...nodes);
 
-const HELP = [
-  'Nhấn Phát / Tạm dừng (phím cách): khi sóng chạy chỉ thấy các vật và hạt; khi tạm dừng sẽ hiện nhãn, thước λ và số liệu thật.',
-  'Chọn loại sóng ở thanh phía trên hoặc nhấn phím 1–5. Sóng cơ có 4 chế độ con: ngang – dọc, sóng âm, sóng mặt, sóng dừng.',
-  'Kéo thanh Làm chậm để quan sát rõ dao động của từng phần tử; hình đã làm chậm và phóng đại biên độ.',
-  'Chấm đỏ là một phần tử được theo dõi: nó chỉ dao động quanh vị trí cân bằng, sóng không mang nó đi. Bật "Chỉ phần tử" để chỉ xem các hạt.',
-  'Trong nước, nguồn là đầu phát âm dưới nước áp sát môi trường (loa trong không khí không đẩy âm vào nước tốt); cùng tần số, bước sóng trong nước dài gấp 4,32 lần.'
-];
-
 /* ---- app shell ---- */
-export function mountShell({modes, onMode, onRestart, onToggle, onShot}) {
-  const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode / blocked storage */ } }
+};
+export const uiStore = store;
+const deskMQ = window.matchMedia ? matchMedia('(min-width:1000px) and (min-height:521px)') : {matches: true, addEventListener() {}};
+export const isDesk = () => deskMQ.matches;
 
-  // toolbar
-  const tb = (id, ic, label, fn, cls) => h('button', {type: 'button', id, class: 'tbtn ' + (cls || ''), 'aria-label': label, title: label, onclick: fn}, icon(ic, 20));
-  const btnMute = tb('btn-mute', 'vol', 'Tắt tiếng', () => set('muted', !state.muted));
+export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
+  const $ = id => document.getElementById(id);
+  const app = $('app'), stage = $('stage');
+
+  // school name: bottom-right of the stage on desktop, under the title in the phone header
+  const school = $('school'), top = $('top');
+  const placeSchool = () => { const host = deskMQ.matches ? stage : top; if (school.parentNode !== host) host.append(school); };
+  placeSchool();
+  if (deskMQ.addEventListener) deskMQ.addEventListener('change', placeSchool);
+
+  // side column collapse (desktop): slide out with transform, then drop the grid column once (one stage re-layout)
+  const sideTab = $('side-tab'), side = $('side');
+  const hideSide = /side=0/.test(location.hash) || store.get('ui.side') === '0';
+  const syncSideTab = closed => {
+    sideTab.textContent = closed ? '›' : '‹';
+    const t = closed ? 'Mở bảng điều khiển' : 'Thu gọn bảng điều khiển';
+    sideTab.title = t; sideTab.setAttribute('aria-label', t); sideTab.setAttribute('aria-expanded', String(!closed));
+  };
+  if (hideSide) { app.classList.add('side-slide', 'side-closed'); }
+  syncSideTab(hideSide);
+  sideTab.addEventListener('click', () => {
+    const closing = !app.classList.contains('side-slide');
+    store.set('ui.side', closing ? '0' : '1'); syncSideTab(closing);
+    if (closing) {
+      app.classList.add('side-slide');
+      const done = () => { side.removeEventListener('transitionend', done); clearTimeout(tm); if (app.classList.contains('side-slide')) app.classList.add('side-closed'); };
+      const tm = setTimeout(done, 320);
+      side.addEventListener('transitionend', done);
+    } else {
+      app.classList.remove('side-closed');
+      requestAnimationFrame(() => requestAnimationFrame(() => app.classList.remove('side-slide')));
+    }
+  });
+
+  // start dialog (every load): fullscreen? Either answer is the user gesture that unlocks audio.
+  const dlg = $('dlg');
   const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-  const btnFull = tb('btn-full', 'full', 'Toàn màn hình', () => {
-    try {
-      const d = document.documentElement;
-      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
-    } catch (e) { console.warn(e); }
-  }, 'desk');
-  btnFull.hidden = !canFull;
-  const modal = $('modal');
-  const openHelp = () => { modal.hidden = false; modal.querySelector('button').focus(); };
-  const closeHelp = () => { modal.hidden = true; };
-  $('tools').append(
-    tb('btn-help', 'help', 'Hướng dẫn sử dụng', openHelp), btnMute, btnFull,
-    tb('btn-shot', 'shot', 'Chụp ảnh màn hình sân khấu', onShot, 'desk'),
-    tb('btn-restart-top', 'reset', 'Bắt đầu lại', onRestart, 'desk'));
-  modal.querySelector('ul').append(...HELP.map(t => h('li', {text: t})));
-  modal.querySelector('button').addEventListener('click', closeHelp);
-  modal.addEventListener('click', e => { if (e.target === modal) closeHelp(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
+  if (!/nodlg=1/.test(location.hash)) {
+    dlg.hidden = false;
+    const yes = dlg.querySelector('[data-full]');
+    yes.focus();
+    dlg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      dlg.hidden = true;
+      if (b.dataset.full && canFull) toggleFull(true);
+      set('muted', false);
+    });
+  }
+
+  // play bar: [↻] [▶ Phát] [⏭ step, paused only] [🔊/🔇]
+  const btnMute = h('button', {type: 'button', id: 'btn-mute', class: 'rbtn', onclick: () => set('muted', !state.muted)});
   const syncMute = () => {
-    btnMute.setAttribute('aria-pressed', String(state.muted));
-    btnMute.title = state.muted ? 'Bật tiếng' : 'Tắt tiếng'; btnMute.setAttribute('aria-label', btnMute.title);
-    btnMute.replaceChildren(icon(state.muted ? 'mute' : 'vol', 20), h('span', {class: 'mlab', text: state.muted ? 'Âm: tắt' : 'Âm: bật'}));
-    btnMute.dataset.muted = String(!!state.muted);
+    const t = state.muted ? 'Bật âm thanh' : 'Tắt âm thanh';
+    btnMute.title = t; btnMute.setAttribute('aria-label', t); btnMute.setAttribute('aria-pressed', String(!state.muted));
+    btnMute.replaceChildren(icon(state.muted ? 'mute' : 'vol', 20));
   };
 
-  // mode tabs: level 1 = group (Sóng cơ | Sóng điện từ), level 2 = sub-tabs of the mech group
+  // mode accordion (desktop) = two tab rows on phones: group buttons + the list of their modes
   const tabs = $('tabs');
-  const subBtn = m => h('button', {type: 'button', role: 'tab', 'data-id': m.id, 'aria-selected': 'false', onclick: () => onMode(m.id)},
-    icon(m.icon, 18), h('span', {class: 't-l', text: m.title}), h('span', {class: 't-s', text: m.short}));
   const mech = modes.filter(m => m.group === 'mech'), emM = modes.filter(m => m.group === 'em');
-  const tabBtns = [...mech, ...emM].map(subBtn);
-  const byId = id => tabBtns.find(b => b.dataset.id === id);
-  let lastMech = (mech[0] || {}).id;
-  const gMech = h('button', {type: 'button', role: 'tab', id: 'gb-mech', 'data-g': 'mech', 'aria-selected': 'false', onclick: () => onMode(lastMech)},
-    icon(mech[0].icon, 18), h('span', {text: 'Sóng cơ'}));
-  const gEm = h('button', {type: 'button', role: 'tab', id: 'gb-em', 'data-g': 'em', 'aria-selected': 'false', onclick: () => onMode(emM[0].id)},
-    icon(emM[0].icon, 18), h('span', {text: 'Sóng điện từ'}));
-  const main = h('div', {class: 'main', role: 'tablist', 'aria-label': 'Nhóm sóng'}, gMech, gEm);
-  const sub = h('div', {class: 'sub', role: 'tablist', 'aria-label': 'Các loại sóng cơ'}, ...tabBtns.filter(b => mech.some(m => m.id === b.dataset.id)));
-  tabs.removeAttribute('role'); tabs.removeAttribute('aria-label');
-  tabs.append(main, sub);
+  const itemBtn = m => h('button', {type: 'button', class: 'item', 'data-id': m.id, 'aria-current': 'false', onclick: () => onMode(m.id)},
+    icon(m.icon, 18), h('span', {class: 't-l', text: m.title}), h('span', {class: 't-s', text: m.short}));
+  const tabBtns = [...mech, ...emM].map(itemBtn);
+  const inGroup = list => tabBtns.filter(b => list.some(m => m.id === b.dataset.id));
+  let lastMech = (mech[0] || {}).id, open = null, cur = null;
+  const groups = {};
+  const mkGroup = (g, list, label) => {
+    const lst = h('div', {class: 'glist', id: 'gl-' + g, role: 'group', 'aria-label': label}, ...inGroup(list));
+    const btn = h('button', {type: 'button', class: 'gbtn', id: 'gb-' + g, 'data-g': g, 'aria-expanded': 'false', 'aria-controls': 'gl-' + g, 'aria-selected': 'false',
+      onclick: () => {
+        if (!deskMQ.matches) { onMode(g === 'mech' ? lastMech : list[0].id); return; }   // phone: group tab selects its mode
+        setOpen(open === g ? null : g);
+      }}, icon(list[0].icon, 18), h('span', {class: 'gl', text: label}), icon('chev', 16, 'chev'));
+    groups[g] = {btn, lst};
+    return [btn, lst];
+  };
+  const setOpen = g => { open = g; for (const k in groups) { groups[k].btn.setAttribute('aria-expanded', String(k === g)); groups[k].lst.dataset.open = String(k === g); } };
+  tabs.append(...mkGroup('mech', mech, 'Sóng cơ'), ...mkGroup('em', emM, 'Sóng điện từ'));
 
   // controls + phone bottom-sheet tabs + phone bottom-sheet tabs
   const ctrl = $('ctrl'), grps = $('grps'), dock = $('dock');
@@ -175,31 +203,39 @@ export function mountShell({modes, onMode, onRestart, onToggle, onShot}) {
   function syncDock() { for (const b of dock.children) b.setAttribute('aria-pressed', String(b.dataset.k === ctrl.dataset.tab)); }
   ctrl.dataset.tab = 'none';
 
-  // play / restart / speed chip
   const playLab = h('span', {text: 'Phát'});
   const btnPlay = h('button', {type: 'button', id: 'btn-play', 'data-playing': 'false', 'aria-label': 'Phát', onclick: onToggle},
     icon('play', 22, 'i-play'), icon('pause', 22, 'i-pause'), playLab);
   const btnRestart = h('button', {type: 'button', id: 'btn-restart', class: 'rbtn', 'aria-label': 'Bắt đầu lại', title: 'Bắt đầu lại', onclick: onRestart}, icon('reset', 20));
-  $('play-wrap').append(btnRestart, btnPlay);
+  const btnStep = h('button', {type: 'button', id: 'btn-step', class: 'rbtn', 'aria-label': 'Tiến một bước (T/12)', title: 'Tiến một bước (T/12)', onclick: onStep}, icon('step', 20));
+  $('play-wrap').append(btnRestart, btnPlay, btnStep, btnMute);
   function syncPlay() {
     const p = !!state.playing;
     btnPlay.dataset.playing = String(p);
     playLab.textContent = p ? 'Tạm dừng' : 'Phát';
     btnPlay.setAttribute('aria-label', playLab.textContent);
     btnPlay.setAttribute('aria-pressed', String(p));
+    btnStep.hidden = p;
   }
   bus.on('change', e => { if (e.key === 'muted') syncMute(); if (e.key === 'playing') syncPlay(); syncBinds(); });
   syncMute(); syncPlay();
 
   return {
     setMode(m) {
-      for (const b of tabBtns) b.setAttribute('aria-selected', String(b.dataset.id === m.id));
+      for (const b of tabBtns) b.setAttribute('aria-current', String(b.dataset.id === m.id));
       if (m.group === 'mech') lastMech = m.id;
       tabs.dataset.g = m.group;
-      sub.hidden = m.group !== 'mech';
-      gMech.setAttribute('aria-selected', String(m.group === 'mech'));
-      gEm.setAttribute('aria-selected', String(m.group === 'em'));
+      for (const k in groups) groups[k].btn.setAttribute('aria-selected', String(k === m.group));
+      if (cur !== m.group) { cur = m.group; setOpen(m.group); }   // the current mode's group opens on load / group change
       buildControls(m);
     }
   };
+}
+export function toggleFull(on) {
+  try {
+    const d = document.documentElement, isOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (on === undefined) on = !isOn;
+    if (on && !isOn) { const r = (d.requestFullscreen || d.webkitRequestFullscreen); if (r) { const p = r.call(d); if (p && p.catch) p.catch(() => {}); } }
+    else if (!on && isOn) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  } catch (e) { /* iPhone / in-app browsers: no fullscreen API */ }
 }

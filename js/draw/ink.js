@@ -1,6 +1,6 @@
 // Shared drawing helpers: palette, fonts, pills (labels), arrows, rulers. Pill shadows only while fx.shadow (annotation frames, i.e. paused).
 export const C = {
-  ink: '#15181d', ink2: '#2b2f36', muted: '#5d6470', line: '#ddd8cc', paper: '#fbfaf6',
+  ink: '#0f1f2e', ink2: '#26394b', muted: '#53687c', line: '#d2e2ee', paper: '#f5fafe',
   comp: '#e8590c', rare: '#1c7ed6', neutral: '#495057', track: '#d7191f', red: '#d7191f'
 };
 export const UI = '"Be Vietnam Pro",system-ui,sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
@@ -26,7 +26,7 @@ export function pill(ctx, text, x, y, {size = 12, fill = '#fff', stroke = C.ink,
   const w = textW(ctx, text) + pad * 2, h = size + 9;
   ctx.beginPath(); roundRect(ctx, x - w / 2, y - h / 2, w, h, 6);
   ctx.fillStyle = fill;
-  if (fx.shadow && fill !== 'transparent' && stroke) { ctx.shadowColor = 'rgba(30,24,10,.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+  if (fx.shadow && fill !== 'transparent' && stroke) { ctx.shadowColor = 'rgba(15,45,80,.2)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
   else ctx.fill();
   if (stroke) { ctx.lineWidth = 1.5; ctx.strokeStyle = stroke; ctx.stroke(); }
   ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

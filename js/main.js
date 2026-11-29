@@ -1,6 +1,6 @@
 // Boot, render loop, canvas sizing, mode routing. Exposes window.__app for the checker.
 import {state, bus, set} from './state.js';
-import {mountShell} from './ui.js';
+import {mountShell, toggleFull, uiStore} from './ui.js';
 import {makeGrid} from './draw/grid.js';
 import {setBallDpr} from './draw/ball.js';
 import {fx, C, font, textW, roundRect} from './draw/ink.js';
@@ -30,17 +30,22 @@ function toggle() { state.playing ? pause() : play(); }
 function restart() { state.t = 0; if (mode.reset) mode.reset(); dirty = true; }
 function modeFromHash() { const m = /mode=([a-z]+)/.exec(location.hash); return m && byId(m[1]) ? byId(m[1]).id : null; }
 
-const ui = mountShell({
-  modes: MODES, onMode: id => setMode(id), onRestart: restart, onToggle: toggle,
-  onShot() {
-    draw(!state.playing);
-    canvas.toBlob(b => {
-      if (!b) return;
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'song-' + mode.id + '.png';
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    });
-  }
-});
+// step (paused only): advance one twelfth of the current mode's period and redraw (annotations stay)
+function step() { if (state.playing) return; const f = mode.metrics().f; if (f > 0) { const dt = 1 / f / 12; state.t += dt; mode.update(dt); } dirty = true; }
+const ui = mountShell({modes: MODES, onMode: id => setMode(id), onRestart: restart, onToggle: toggle, onStep: step});
+
+// readout chip collapse: a small ‹ at its right edge folds it into a 28 px "ⓘ" button (remembered)
+const chipTab = document.getElementById('chip-tab');
+let chipOpen = uiStore.get('ui.chip') !== '0', chipX = -1, chipY = -1;
+function syncChipTab() {
+  chipTab.textContent = chipOpen ? '‹' : 'ⓘ';
+  const t = chipOpen ? 'Thu gọn bảng số liệu' : 'Hiện bảng số liệu';
+  chipTab.title = t; chipTab.setAttribute('aria-label', t); chipTab.classList.toggle('closed', !chipOpen);
+  if (!chipOpen) placeChipTab(8, 8);
+}
+function placeChipTab(x, y) { if (x !== chipX || y !== chipY) { chipX = x; chipY = y; chipTab.style.left = x + 'px'; chipTab.style.top = y + 'px'; } }
+chipTab.addEventListener('click', () => { chipOpen = !chipOpen; uiStore.set('ui.chip', chipOpen ? '1' : '0'); syncChipTab(); dirty = true; });
+syncChipTab();
 
 function setMode(id) {
   const m = byId(id) || MODES[0];
@@ -65,6 +70,9 @@ function resize() {
   grid = makeGrid(W, H, dpr);
   mode.layout(W, H);
   zoomTo(zs, zx, zy);
+  // school name (desktop, bottom-right): lift it above the play bar when the centred bar (paused: 4 buttons ≈ 290 px) would touch it
+  const sc = document.getElementById('school');
+  if (sc && sc.parentNode === stage) stage.classList.toggle('school-up', W / 2 - 152 < sc.offsetWidth + 16);
   bus.emit('change', {key: 'layout'});
   dirty = true;
 }
@@ -82,6 +90,7 @@ function chip() {
   const sub = n2 || '', subW = sub ? textW(ctx, sub) : 0;
   ctx.font = font(fs, 700, true);
   const w = Math.min(W - 16, Math.max(subW, ...rows.map(r => textW(ctx, r))) + 2 * pad), hh = (rows.length + (sub ? 0.85 : 0)) * lh + 8;
+  placeChipTab(8 + w - 1, 8 + Math.round(hh / 2) - 14);
   ctx.beginPath(); roundRect(ctx, 8, 8, w, hh, 8); ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.fill();
   ctx.lineWidth = 1.5; ctx.strokeStyle = C.ink; ctx.stroke();
   ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -99,7 +108,7 @@ function draw(annotate) {
     ctx.globalAlpha = fx.a; fx.shadow = true;
     if (mode.annotate) mode.annotate(ctx, W, H);
     ctx.setTransform(kx, 0, 0, ky, 0, 0);
-    chip();
+    if (chipOpen) chip();
     fx.shadow = false; ctx.globalAlpha = 1;
   }
 }
@@ -114,7 +123,7 @@ function frame(ts) {
 function startLoop() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
 
 bus.on('change', e => {
-  if (e.key === 'playing') { if (state.playing) fx.a = 0; else startFade(); }
+  if (e.key === 'playing') { if (state.playing) fx.a = 0; else startFade(); chipTab.hidden = state.playing; }
   dirty = true;
 });
 // ---- zoom (wheel / pinch 1–4×, drag pans, double-click or "1:1" resets). Mode code never sees the transform: hits use the inverse.
@@ -169,6 +178,7 @@ addEventListener('keydown', e => {
   const t = e.target, tag = t && t.tagName;
   if (tag === 'INPUT' && t.type !== 'range') return;
   if (e.key >= '1' && e.key <= String(MODES.length)) { setMode(MODES[+e.key - 1].id); return; }
+  if (e.key === 'f' || e.key === 'F') { toggleFull(); return; }
   // Space toggles play/pause unless a button/link has focus (it would click it itself)
   if ((e.key === ' ' || e.code === 'Space') && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SELECT') { e.preventDefault(); toggle(); }
 });
@@ -179,6 +189,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { di
 
 if (calm) state.playing = false;
 fx.a = state.playing ? 0 : 1;
+chipTab.hidden = state.playing;
 window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), play, pause, restart, setMode, get mode() { return mode.id; }, state};
 if (/src=talker/.test(location.hash)) state.source = 'talker';   // checker / teacher link: #mode=sound&src=talker
 { const mm = /med=(air|water)/.exec(location.hash); if (mm) state.medium = mm[1]; }   // checker / teacher link: #mode=sound&med=water
