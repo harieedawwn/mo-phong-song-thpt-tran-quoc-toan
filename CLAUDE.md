@@ -44,7 +44,7 @@ v3 rebuild = **finished (Phase 19)**; any new work = new phase in `TASK.md`. Was
 - **While the wave runs, no text on the stage** (axis letters O, x, u only). All labels/rulers/readouts appear only when paused (SPEC §1).
 - **Depth is wanted:** gradients and baked shadows are allowed (v2's no-gradient rule is cancelled). Still forbidden: neon, glow/bloom,
   CSS `filter`/`backdrop-filter`, `shadowBlur` in per-frame loops, WebGL, any library, network fonts/requests.
-- Keep the school identity: red title pill **THÍ NGHIỆM MÔ PHỎNG SÓNG**, school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line.
+- Keep the school identity: title **THÍ NGHIỆM MÔ PHỎNG SÓNG** (v7: accent sea-blue, top of the left column) and school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line (v7: bottom-right corner of the stage).
 - **No scrollbar** (page or panels) at any checker size. **Fast on phones and in the Zalo in-app browser** (≥ 50 fps, no per-frame allocation).
 - All URLs **relative** (site lives under `/mo-phong-song-thpt-tran-quoc-toan/`). File names are case-sensitive.
 - Graphics may only get better: compare before/after screenshots; revert anything not clearly better.
