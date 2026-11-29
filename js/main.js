@@ -54,6 +54,7 @@ function setMode(id) {
   set('mode', m.id);
   set('slow', m.defaults.slow);
   m.layout(W, H);
+  needBox = true;
   ui.setMode(m);
   try { history.replaceState(null, '', '#mode=' + m.id); } catch (e) { /* in-app browsers may refuse */ }
   dirty = true;
@@ -79,7 +80,7 @@ function resize() {
     pw.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
   }
   bus.emit('change', {key: 'layout'});
-  dirty = true;
+  needBox = true; dirty = true;
 }
 
 // readout chip (paused only): line 1 = real f · T · λ · v from metrics(), line 2 (muted) = mode.readout()
@@ -102,12 +103,47 @@ function chip() {
   rows.forEach((r, i) => ctx.fillText(r, 8 + pad, 8 + 4 + lh * (i + 0.5) + 0.5));
   if (sub) { ctx.font = font(fs - 1.5, 600); ctx.fillStyle = C.muted; ctx.fillText(sub, 8 + pad, 8 + 4 + lh * (rows.length + 0.4) + 0.5); }
 }
+// vertical centring: one offset oy per layout. The content box (draw + annotate, measured on a ¼-scale offscreen canvas at a settled time,
+// 3 phases of one period) is centred between stage top + 12 and play-bar top − 12. Content taller than that (sóng mặt fills the stage) → 0.
+// Modes that place themselves (ownCentre) are skipped. Runs only after layout / state changes, never per frame.
+let oy = 0, needBox = true, boxX = null;
+const boxC = document.createElement('canvas');
+function measure() {
+  needBox = false; oy = 0;
+  if (mode.ownCentre || !W || !H) return;
+  const s = 0.25, bw = Math.ceil(W * s), bh = Math.ceil(H * s);
+  if (boxC.width !== bw || boxC.height !== bh || !boxX) { boxC.width = bw; boxC.height = bh; boxX = boxC.getContext('2d', {willReadFrequently: true}); }
+  const t0 = state.t, a0 = fx.a, f = mode.metrics().f, T = f > 0 ? 1 / f : 1;
+  let top = bh, bot = -1;
+  fx.a = 1;
+  try {
+    for (let k = 0; k < 3; k++) {
+      boxX.setTransform(1, 0, 0, 1, 0, 0); boxX.clearRect(0, 0, bw, bh); boxX.globalAlpha = 1;
+      boxX.setTransform(s, 0, 0, s, 0, 0);
+      state.t = 60 + k * T / 3;
+      mode.draw(boxX, W, H); if (mode.annotate) mode.annotate(boxX, W, H);
+      const d = boxX.getImageData(0, 0, bw, bh).data;
+      for (let y = 0; y < bh; y++) {
+        if (y >= top && y <= bot) continue;
+        for (let i = y * bw * 4 + 3, e = i + bw * 4; i < e; i += 4) if (d[i] > 24) { if (y < top) top = y; if (y > bot) bot = y; break; }
+      }
+    }
+  } finally { state.t = t0; fx.a = a0; }
+  if (bot < top) return;
+  const pw = document.getElementById('play-wrap');
+  let pbTop = H;
+  if (pw) { const r = pw.getBoundingClientRect(), sr = stage.getBoundingClientRect(); if (r.height && r.top - sr.top < H - 8) pbTop = r.top - sr.top; }
+  const lo = 12, hi = pbTop - 12, ct = top / s, cb = (bot + 1) / s;
+  if (cb - ct > hi - lo) return;
+  oy = Math.round((lo + hi) / 2 - (ct + cb) / 2);
+}
 function draw(annotate) {
   if (!grid) return;
+  if (needBox) measure();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(grid, 0, 0);
   const kx = canvas.width / W, ky = canvas.height / H;
-  ctx.setTransform(kx * zs, 0, 0, ky * zs, kx * zx, ky * zy);
+  ctx.setTransform(kx * zs, 0, 0, ky * zs, kx * zx, ky * (zy + zs * oy));
   mode.draw(ctx, W, H);
   if (annotate && fx.a > 0) {
     ctx.globalAlpha = fx.a; fx.shadow = true;
@@ -129,6 +165,7 @@ function startLoop() { cancelAnimationFrame(raf); last = performance.now(); raf 
 
 bus.on('change', e => {
   if (e.key === 'playing') { if (state.playing) fx.a = 0; else startFade(); chipTab.hidden = state.playing; }
+  else needBox = true;
   dirty = true;
 });
 // ---- zoom (wheel / pinch 1–4×, drag pans, double-click or "1:1" resets). Mode code never sees the transform: hits use the inverse.
@@ -171,7 +208,7 @@ const up = e => {
   if (!ptrs.has(e.pointerId)) return;
   const was = ptrs.size; ptrs.delete(e.pointerId);
   if (was === 1 && !moved && e.type === 'pointerup' && mode.pointer) {       // a tap: inverse transform to stage coordinates
-    const [x, y] = loc(e); mode.pointer((x - zx) / zs, (y - zy) / zs); dirty = true;
+    const [x, y] = loc(e); mode.pointer((x - zx) / zs, (y - zy) / zs - oy); dirty = true;
   }
   if (ptrs.size < 2) pinch0 = 0;
   if (!ptrs.size) drag = null;

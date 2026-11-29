@@ -1,4 +1,4 @@
-// Sóng điện từ: oblique 2D projection – E (vertical, orange) and B (along z drawn at 30°, blue) in phase, u = cos(ωt − kx),
+// Sóng điện từ: oblique 3D projection – E (vertical plane, orange) and B (horizontal x–z plane over a faint floor grid, blue; +z toward the viewer) in phase, u = cos(ωt − kx),
 // plus the spectrum bar of Bảng 11.1 SGK KNTT (one rounded 7-segment bar, gamma → vô tuyến; visible light = rainbow). The on-screen wavelength is
 // relative (geometric steps by band); readouts show the real values (λ = c/f with the band's representative frequency).
 import {state, set} from '../state.js';
@@ -19,10 +19,13 @@ const BANDS = [
   {name: 'Sóng vô tuyến', short: 'Vô tuyến', lam: '1 m – 100 km', fr: '3·10³ – 3·10⁸ Hz', ex: 'Đài FM 100 MHz', f: 1e8, fText: '100 MHz', col: '#c5d0e0'}
 ];
 const RAINBOW = ['#8e2bb5', '#4263eb', '#1c9bd6', '#40c057', '#fcc419', '#f76707', '#e03131'];   // tím → đỏ (λ increasing, left → right)
-const BX = 0.55, BY = 0.32;               // z axis on screen: 30° up-right, foreshortened ×0.64 (cavalier)
+// Oblique 3D: a point (x, y, z) of the field → screen (X − KX·z, Y0 − y + KY·z). +z (B > 0) points TOWARD the viewer (E × B = v: E up, v right),
+// so +z is drawn down-left and the back half (z < 0) up-right; depth axis ≈ 30°, foreshortened ×0,55.
+const KX = 0.55 * Math.cos(Math.PI / 6), KY = 0.55 * 0.5;
 const L = {};
-let xs = new Float32Array(0);
-const DARK_E = '#7a2f06', DARK_B = '#0c3f73';
+let U = new Float32Array(0), PX = new Float32Array(0);   // per-frame curve samples (preallocated)
+let floorC = null;
+const DARK_E = '#7a2f06', DARK_B = '#0c3f73', BACK_B = 'rgba(28,126,214,.42)';
 
 function layout(w, hh) {
   const phone = w < 600;
@@ -37,15 +40,21 @@ function layout(w, hh) {
   if (L.micro) { L.botH = 0; L.top = 40; } else L.top = phone ? 86 : L.short ? 44 : 64;
   L.bw = (w - 2 * L.mx) / 7;
   L.yBlocks = hh - L.botH + 22;
-  L.x0 = phone ? 30 : 52;
   L.vis = clamp(w * 0.14, 60, 150);
-  const rh = hh - L.botH - L.top;
-  L.rh = rh;
-  const extra = L.micro ? 10 : L.short ? 40 : 86;
-  L.emax = clamp((rh - extra) / 2, 18, phone ? 100 : 130);
-  L.y0 = L.micro ? L.top + rh * 0.5 : L.short ? L.top + 8 + L.emax : L.top + (rh - (2 * L.emax + 68)) / 2 + 26 + L.emax;
-  const n = Math.ceil(w / 3) + 2;
-  if (xs.length < n) xs = new Float32Array(n);
+  if (!phone && !L.short && !L.micro) {
+    // desktop: the wave block (incl. paused pills, λ ruler, propagation line) is centred between stage top + 12 and the spectrum labels − 12
+    const top = 12, bot = L.yBlocks - 14 - 19 - 12, up = 30, down = 54;
+    L.emax = clamp((bot - top - up - down) / 2, 18, 130);
+    L.y0 = top + (bot - top - (2 * L.emax + up + down)) / 2 + up + L.emax;
+  } else {
+    const rh = hh - L.botH - L.top, extra = L.micro ? 10 : L.short ? 40 : 86;
+    L.emax = clamp((rh - extra) / 2, 18, phone ? 100 : 130);
+    L.y0 = L.micro ? L.top + rh * 0.5 : L.short ? L.top + 8 + L.emax : L.top + (rh - (2 * L.emax + 68)) / 2 + 26 + L.emax;
+  }
+  L.x0 = Math.round(Math.max(phone ? 30 : 52, KX * (1.3 * L.emax + 14) + (phone ? 10 : 22)));
+  const n = Math.ceil((w - L.x0) / 3) + 2;
+  if (U.length < n) { U = new Float32Array(n); PX = new Float32Array(n); }
+  L.fk = '';   // floor rebuilt on the next draw
 }
 // drawn λ grows with the band index (gamma shortest … vô tuyến longest)
 const lamPx = i => {
@@ -54,73 +63,131 @@ const lamPx = i => {
 };
 const amp = (xr, front, lam) => { const e = (front - xr) / (lam * 0.35); return e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e); };
 
-// one arrow train; (dx, dy) = unit vector of the positive field axis on screen. Dark outline pass under the colour pass = depth.
-function train(ctx, x0, y0, lam, front, ph0, len, dx, dy, color, dark, arrows, hd) {
-  const k = TAU / lam, step = Math.max(lam / 12, 7), n = Math.floor((L.w - 4 - x0) / step);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (arrows) {
-    for (let pass = 0; pass < 2; pass++) {
-      ctx.strokeStyle = ctx.fillStyle = pass ? color : dark; ctx.lineWidth = pass ? 2 : 4;
-      ctx.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const xr = i * step; if (xr > front) break;
-        const l = len * amp(xr, front, lam) * Math.cos(ph0 - k * xr); if (Math.abs(l) < 2.5) continue;
-        const bx = x0 + xr, by = y0, tx = bx + dx * l, ty = by + dy * l;
-        const a = Math.atan2(ty - by, tx - bx), s = Math.min(hd, Math.abs(l) * 0.55);
-        ctx.moveTo(bx, by); ctx.lineTo(tx - Math.cos(a) * s * 0.6, ty - Math.sin(a) * s * 0.6);
-        ctx.moveTo(tx, ty); ctx.lineTo(tx - s * Math.cos(a - 0.45), ty - s * Math.sin(a - 0.45)); ctx.lineTo(tx - s * Math.cos(a + 0.45), ty - s * Math.sin(a + 0.45)); ctx.closePath();
-      }
-      ctx.stroke(); ctx.fill();
-    }
-  }
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass ? color : dark; ctx.lineWidth = pass ? 2.6 : 4.6; ctx.beginPath();
-    let first = true;
-    for (let xr = 0; xr <= Math.min(front, L.w - x0); xr += 3) {
-      const l = len * amp(xr, front, lam) * Math.cos(ph0 - k * xr);
-      const px = x0 + xr + dx * l, py = y0 + dy * l;
-      first ? ctx.moveTo(px, py) : ctx.lineTo(px, py); first = false;
-    }
-    ctx.stroke();
-  }
-}
-
 const geom = () => {
-  const lam = lamPx(state.band), em = L.emax, bm = Math.min(em * 1.25, lam * 0.27), front = L.vis * state.t;
+  const lam = lamPx(state.band), em = L.emax, bm = Math.min(em * 1.3, lam * 0.45), front = L.vis * state.t;
   return {lam, em, bm, front, ph0: TAU / lam * front};
 };
 
+// faint floor grid in the x–z plane (the B plane), pre-rendered once per resize / band change; the cached rod gradient of the x axis too
+function buildFloor(ctx, bm) {
+  const {w, x0, y0} = L, Z = bm + 10, dpr = Math.min(window.devicePixelRatio || 1, L.phone ? 1.5 : 2);
+  const xl = x0 - 8, xr = w - 8, fx0 = Math.floor(xl - KX * Z) - 2, fy0 = Math.floor(y0 - KY * Z) - 2;
+  const fw = Math.ceil(xr + KX * Z - fx0) + 4, fh = Math.ceil(2 * KY * Z) + 4;
+  floorC = floorC || document.createElement('canvas');
+  floorC.width = Math.max(1, Math.round(fw * dpr)); floorC.height = Math.max(1, Math.round(fh * dpr));
+  const g = floorC.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, -fx0 * dpr, -fy0 * dpr);
+  const P = (x, z) => [x - KX * z, y0 + KY * z];
+  const quad = () => { g.beginPath(); g.moveTo(...P(xl, -Z)); g.lineTo(...P(xr, -Z)); g.lineTo(...P(xr, Z)); g.lineTo(...P(xl, Z)); g.closePath(); };
+  const sh = g.createLinearGradient(0, y0 - KY * Z, 0, y0 + KY * Z);         // back (far) lighter, front a touch deeper
+  sh.addColorStop(0, 'rgba(26,135,214,.015)'); sh.addColorStop(1, 'rgba(26,135,214,.07)');
+  quad(); g.fillStyle = sh; g.fill();
+  g.strokeStyle = 'rgba(26,135,214,.13)'; g.lineWidth = 1; g.beginPath();
+  for (let j = 1; j < 4; j++) { const z = -Z + j * Z / 2; g.moveTo(...P(xl, z)); g.lineTo(...P(xr, z)); }
+  const sx = L.phone ? 28 : 36;
+  for (let x = xl + sx; x < xr - 4; x += sx) { g.moveTo(...P(x, -Z)); g.lineTo(...P(x, Z)); }
+  g.stroke();
+  quad(); g.strokeStyle = 'rgba(26,135,214,.24)'; g.stroke();
+  L.fx = fx0; L.fy = fy0; L.fw = fw; L.fh = fh;
+  const rg = ctx.createLinearGradient(0, y0 - 3, 0, y0 + 3);
+  rg.addColorStop(0, '#6f8597'); rg.addColorStop(0.45, '#26394b'); rg.addColorStop(1, '#0b1824');
+  L.rod = rg;
+}
+
+// field vectors from the x axis. field 0 = E (vertical), 1 = B (along z). side: −1 only z < 0 (behind), 1 only z ≥ 0, 0 all.
+// Arrowheads of B scale with depth (bigger in front). Two passes (dark outline, colour) unless thin.
+function vecs(ctx, g, field, side, color, dark, hd) {
+  const {lam, em, bm, front, ph0} = g, k = TAU / lam, step = Math.max(lam / 16, 6), x0 = L.x0, y0 = L.y0, xmax = L.w - 6;
+  for (let pass = dark ? 0 : 1; pass < 2; pass++) {
+    ctx.strokeStyle = ctx.fillStyle = pass ? color : dark; ctx.lineWidth = pass ? (side < 0 ? 1.4 : 2) : 4;
+    ctx.beginPath();
+    for (let xr = 0; xr <= front && x0 + xr <= xmax; xr += step) {
+      const u = amp(xr, front, lam) * Math.cos(ph0 - k * xr);
+      if (side && (side < 0 ? u >= 0 : u < 0)) continue;
+      const bx = x0 + xr, tx = field ? bx - KX * bm * u : bx, ty = field ? y0 + KY * bm * u : y0 - em * u;
+      const l = field ? Math.abs(u) * bm * 0.55 : Math.abs(u) * em; if (l < 2.5) continue;
+      const a = Math.atan2(ty - y0, tx - bx), s = Math.min(hd * (field ? 1 + 0.35 * u : 1), l * 0.55);
+      ctx.moveTo(bx, y0); ctx.lineTo(tx - Math.cos(a) * s * 0.6, ty - Math.sin(a) * s * 0.6);
+      ctx.moveTo(tx, ty); ctx.lineTo(tx - s * Math.cos(a - 0.45), ty - s * Math.sin(a - 0.45)); ctx.lineTo(tx - s * Math.cos(a + 0.45), ty - s * Math.sin(a + 0.45)); ctx.closePath();
+    }
+    ctx.stroke(); ctx.fill();
+  }
+}
+// B curve segments: side −1 = the parts behind the E plane (z < 0), 1 = in front
+function bPath(ctx, n, bm, side) {
+  const y0 = L.y0; let open = false;
+  ctx.beginPath();
+  for (let i = 0; i < n - 1; i++) {
+    const m = U[i] + U[i + 1];
+    if (side < 0 ? m >= 0 : m < 0) { open = false; continue; }
+    if (!open) { ctx.moveTo(PX[i] - KX * bm * U[i], y0 + KY * bm * U[i]); open = true; }
+    ctx.lineTo(PX[i + 1] - KX * bm * U[i + 1], y0 + KY * bm * U[i + 1]);
+  }
+}
+
 function draw(ctx) {
   if (!L.w) return;
-  const {w, phone} = L, {lam, em, bm, front, ph0} = geom(), x0 = L.x0, y0 = L.y0;
+  const {w, phone} = L, g = geom(), {lam, em, bm, front, ph0} = g, x0 = L.x0, y0 = L.y0, hd = phone ? 6 : 8;
+  const fk = state.band + ':' + w + ':' + L.h;
+  if (L.fk !== fk) { buildFloor(ctx, bm); L.fk = fk; }
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
-  // faint tinted planes: E-plane (x–E) and B-plane (x–z) for 3D reading
-  const xe = Math.min(x0 + front, w - 4);
-  if (xe > x0 + 6) {
-    // (E-plane tint removed at the teacher's request)
-    if (state.emB) {
-      const bx = BX * (bm + 6), by = BY * (bm + 6);
-      ctx.fillStyle = 'rgba(28,126,214,.07)'; ctx.beginPath();
-      ctx.moveTo(x0 - bx, y0 + by); ctx.lineTo(xe - bx, y0 + by); ctx.lineTo(xe + bx, y0 - by); ctx.lineTo(x0 + bx, y0 - by); ctx.closePath(); ctx.fill();
+  // curve samples (no allocation)
+  const k = TAU / lam, xEnd = Math.min(front, w - 6 - x0);
+  let n = 0;
+  for (let xr = 0; xr <= xEnd && n < U.length; xr += 3, n++) { PX[n] = x0 + xr; U[n] = amp(xr, front, lam) * Math.cos(ph0 - k * xr); }
+
+  // 1 · floor (x–z plane) and the back half of the z axis
+  if (state.emB) ctx.drawImage(floorC, L.fx, L.fy, L.fw, L.fh);
+  const bz = bm + 14;
+  ctx.strokeStyle = 'rgba(28,126,214,.55)'; ctx.lineWidth = 1.3; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + KX * bz, y0 - KY * bz); ctx.stroke(); ctx.setLineDash([]);
+  // 2 · B behind the E plane: light and thin
+  if (state.emB) {
+    if (state.emArrows) vecs(ctx, g, 1, -1, BACK_B, null, hd * 0.8);
+    if (n > 1) { bPath(ctx, n, bm, -1); ctx.strokeStyle = BACK_B; ctx.lineWidth = 1.8; ctx.stroke(); }
+  }
+  // 3 · propagation axis x: a shaded rod with a cone head
+  const xa = w - 8;
+  ctx.fillStyle = L.rod; ctx.fillRect(x0 - 12, y0 - 2, xa - 12 - (x0 - 12), 4);
+  ctx.beginPath(); ctx.moveTo(xa, y0); ctx.lineTo(xa - 14, y0 - 6); ctx.lineTo(xa - 11, y0); ctx.lineTo(xa - 14, y0 + 6); ctx.closePath(); ctx.fill();
+  // E axis (vertical) at the source
+  arrow(ctx, x0, y0 + em * 0.15, x0, y0 - em - 12, {width: 1.5, size: 7, color: C.comp});
+  // 4 · E (in the plane z = 0)
+  if (state.emE) {
+    if (state.emArrows) vecs(ctx, g, 0, 0, C.comp, DARK_E, hd);
+    for (let pass = 0; pass < 2 && n > 1; pass++) {
+      ctx.strokeStyle = pass ? C.comp : DARK_E; ctx.lineWidth = pass ? 2.6 : 4.6; ctx.beginPath();
+      ctx.moveTo(PX[0], y0 - em * U[0]);
+      for (let i = 1; i < n; i++) ctx.lineTo(PX[i], y0 - em * U[i]);
+      ctx.stroke();
     }
   }
-  // axes (thin ink): propagation x, E vertical, B along z
-  ctx.lineWidth = 1.5;
-  arrow(ctx, x0 - 12, y0, w - 6, y0, {width: 1.5, size: 7, color: C.ink2});
-  arrow(ctx, x0, y0 + em * 0.15, x0, y0 - em - 12, {width: 1.5, size: 7, color: C.comp});
-  const bz = bm + 14;
-  arrow(ctx, x0, y0, x0 + BX * bz, y0 - BY * bz, {width: 1.5, size: 7, color: C.rare});
-
-  // B (behind) then E (front)
-  if (state.emB) train(ctx, x0, y0, lam, front, ph0, bm, BX, -BY, C.rare, DARK_B, state.emArrows, phone ? 6 : 8);
-  if (state.emE) train(ctx, x0, y0, lam, front, ph0, em, 0, -1, C.comp, DARK_E, state.emArrows, phone ? 6 : 8);
+  // 5 · B in front of the E plane: full colour with a dark outline; front half of the z axis (+z, toward the viewer)
+  if (state.emB) {
+    if (state.emArrows) vecs(ctx, g, 1, 1, C.rare, DARK_B, hd);
+    for (let pass = 0; pass < 2 && n > 1; pass++) { bPath(ctx, n, bm, 1); ctx.strokeStyle = pass ? C.rare : DARK_B; ctx.lineWidth = pass ? 2.6 : 4.6; ctx.stroke(); }
+  }
+  arrow(ctx, x0, y0, x0 - KX * bz, y0 + KY * bz, {width: 1.5, size: 7, color: C.rare});
 
   // source: antenna mast at x0
   ctx.fillStyle = '#fff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x0 - 5, y0 + em * 0.55); ctx.lineTo(x0 - 5, y0 - 4); ctx.lineTo(x0 + 5, y0 - 4); ctx.lineTo(x0 + 5, y0 + em * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-  if (!L.micro) drawBar(ctx);
+  if (!L.micro) { triad(ctx); drawBar(ctx); }
+}
+
+// small 3D axis triad (letters only – axis letters are allowed while running): v along x, E up, B toward the viewer
+function triad(ctx) {
+  const s = L.phone ? 20 : 26, ox = L.w - (L.phone ? 34 : 46), oy = L.yBlocks - (L.phone ? 40 : 52);
+  if (oy - s - 8 < L.y0 + L.emax + 6) return;
+  const fs = L.phone ? 10 : 11.5;
+  arrow(ctx, ox, oy, ox + s, oy, {width: 1.6, size: 6, color: C.ink2});
+  arrow(ctx, ox, oy, ox, oy - s, {width: 1.6, size: 6, color: C.comp});
+  arrow(ctx, ox, oy, ox - KX * s * 1.3, oy + KY * s * 1.3, {width: 1.6, size: 6, color: C.rare});
+  text(ctx, 'v', ox + s + 8, oy, {size: fs, weight: 800, color: C.ink2});
+  text(ctx, 'E', ox, oy - s - 8, {size: fs, weight: 800, color: C.comp});
+  text(ctx, 'B', ox - KX * s * 1.3 - 8, oy + KY * s * 1.3 + 5, {size: fs, weight: 800, color: C.rare});
 }
 
 // paused only: every word, the λ ruler and the "cùng pha" marker
@@ -129,7 +196,7 @@ function annotate(ctx) {
   const {w, fs, phone} = L, {lam, em, bm, front} = geom(), x0 = L.x0, y0 = L.y0, band = BANDS[state.band] || BANDS[6];
   const bz = bm + 14;
   pill(ctx, 'E', x0 - 14, y0 - em - 14, {size: fs, fill: C.comp, stroke: C.comp, color: '#fff', pad: 6});
-  pill(ctx, 'B', x0 + BX * bz + 14, y0 - BY * bz - 8, {size: fs, fill: C.rare, stroke: C.rare, color: '#fff', pad: 6});
+  pill(ctx, 'B', x0 - KX * bz - 12, y0 + KY * bz + 10, {size: fs, fill: C.rare, stroke: C.rare, color: '#fff', pad: 6});
   if (L.micro) return;
 
   // λ ruler between two E crests
@@ -173,7 +240,7 @@ function inPhase(ctx, x0, y0, lam, front, em, bm) {
   const mid = span * (L.phone ? 0.5 : 0.55);
   const m = Math.max(1, Math.round((front - mid) / lam)), xr = front - m * lam;
   if (xr < 0.3 * lam || xr > span) return;
-  const x = x0 + xr, yE = y0 - em, bx = x + BX * bm, by = y0 - BY * bm;
+  const x = x0 + xr, yE = y0 - em, bx = x - KX * bm, by = y0 + KY * bm;
   ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
   ctx.beginPath(); ctx.moveTo(x, yE - 4); ctx.lineTo(x, y0 + 10); ctx.stroke(); ctx.setLineDash([]);
   arrow(ctx, x, y0, x, yE, {width: 7.5, size: 14, color: '#fff'});
@@ -247,7 +314,7 @@ function probe() {
 }
 
 export default {
-  probe, id: 'em', group: 'em', title: 'Sóng điện từ', short: 'Sóng điện từ', icon: 'em',
+  probe, id: 'em', group: 'em', title: 'Sóng điện từ', short: 'Sóng điện từ', icon: 'em', ownCentre: true,
   defaults: {slow: 1},
   metrics: () => ({f: BANDS[state.band].f, v: CC}),
   readout: () => { const b = BANDS[state.band]; return b.name + ' · λ ' + b.lam + ' · f ' + b.fr + ' · ' + b.ex; },
