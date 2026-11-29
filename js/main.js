@@ -51,6 +51,7 @@ function setMode(id) {
   const m = byId(id) || MODES[0];
   if (mode && mode !== m && mode.leave) mode.leave();
   mode = m; state.t = 0; zoomTo(1, 0, 0); if (m.reset) m.reset();
+  canvas.style.cursor = m.drag ? 'grab' : '';
   set('mode', m.id);
   set('slow', m.defaults.slow);
   m.layout(W, H);
@@ -159,7 +160,7 @@ function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
   if (!state.playing && fx.a < 1) { const e = Math.min(1, Math.max(0, (performance.now() - fadeT0) / FADE)); fx.a = e * (2 - e); dirty = true; }
   if (state.playing) { const sdt = dt * state.slow; state.t += sdt; mode.update(sdt); draw(false); dirty = false; }
-  else if (dirty) { draw(true); dirty = false; }
+  else if (dirty || (mode.busy && mode.busy())) { draw(true); dirty = false; }
 }
 function startLoop() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
 
@@ -183,16 +184,19 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault();
   const [x, y] = loc(e); zoomAt(zs * Math.exp(-e.deltaY * 0.0015), x, y);
 }, {passive: false});
-canvas.addEventListener('dblclick', () => zoomTo(1, 0, 0));
+canvas.addEventListener('dblclick', () => { zoomTo(1, 0, 0); if (mode.dbl) { mode.dbl(); dirty = true; } });
 if (zbtn) zbtn.addEventListener('click', () => zoomTo(1, 0, 0));
 const ptrs = new Map();            // active pointers (css px) for pinch
-let drag = null, pinch0 = 0, moved = false;
+let drag = null, pinch0 = 0, moved = false, lastTap = 0, rotating = false;
+// optional mode.drag(dx, dy): a one-pointer drag at zoom 1 turns the mode's camera instead of panning (mode.canDrag(x, y) may veto by start point)
+const stageXY = (x, y) => [(x - zx) / zs, (y - zy) / zs - oy];
 canvas.addEventListener('pointerdown', e => {
   if (e.button && e.button !== 0) return;
   ptrs.set(e.pointerId, loc(e)); moved = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; moved = true; }
   else drag = {x: ptrs.get(e.pointerId)[0], y: ptrs.get(e.pointerId)[1]};
+  rotating = false;
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
@@ -202,14 +206,25 @@ canvas.addEventListener('pointermove', e => {
     if (pinch0 > 0) zoomAt(zs * d / pinch0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
     pinch0 = d; return;
   }
-  if (drag && zs > 1 && (moved || Math.hypot(p[0] - drag.x, p[1] - drag.y) > 5)) { moved = true; zoomTo(zs, zx + p[0] - old[0], zy + p[1] - old[1]); }
+  if (drag && !moved && Math.hypot(p[0] - drag.x, p[1] - drag.y) > 5) {
+    moved = true;
+    rotating = zs === 1 && !!mode.drag && (!mode.canDrag || mode.canDrag(...stageXY(drag.x, drag.y)));
+    if (rotating) canvas.style.cursor = 'grabbing';
+  }
+  if (!drag || !moved) return;
+  if (rotating) { mode.drag(p[0] - old[0], p[1] - old[1]); dirty = true; }
+  else if (zs > 1) zoomTo(zs, zx + p[0] - old[0], zy + p[1] - old[1]);
 });
 const up = e => {
   if (!ptrs.has(e.pointerId)) return;
   const was = ptrs.size; ptrs.delete(e.pointerId);
   if (was === 1 && !moved && e.type === 'pointerup' && mode.pointer) {       // a tap: inverse transform to stage coordinates
-    const [x, y] = loc(e); mode.pointer((x - zx) / zs, (y - zy) / zs - oy); dirty = true;
+    const [x, y] = loc(e); mode.pointer(...stageXY(x, y)); dirty = true;
   }
+  if (was === 1 && !moved && e.type === 'pointerup' && e.pointerType === 'touch' && mode.dbl) {   // double-tap (touch has no reliable dblclick)
+    const now = performance.now(); if (now - lastTap < 320) { mode.dbl(); dirty = true; lastTap = 0; } else lastTap = now;
+  }
+  if (rotating && !ptrs.size) { rotating = false; canvas.style.cursor = 'grab'; }
   if (ptrs.size < 2) pinch0 = 0;
   if (!ptrs.size) drag = null;
 };

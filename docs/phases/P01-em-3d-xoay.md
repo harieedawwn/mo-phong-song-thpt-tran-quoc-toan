@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-11-29 16:20 UTC
+Status: DONE
 Needs: –
 Touches: js/modes/em.js, js/main.js (pointer handlers only), css/style.css (only if a cursor rule is needed)
 Model: Opus 5.5 · medium — real 3D camera + drag interaction + depth ordering is design/taste work that a spec can't fully pin down; medium is enough for one file
@@ -18,12 +18,14 @@ Teacher's request (Vietnamese, verbatim meaning): "Làm sóng điện từ dạn
 7. Checker hook: hash `cam=<yawDeg>,<pitchDeg>` sets the initial view (e.g. `#mode=em&cam=0,0`).
 
 ## Done when
-- [ ] Dragging on the stage rotates the wave smoothly on desktop and on a 390×844 touch viewport; taps on the spectrum bar still change the band; double-click returns to the default view.
-- [ ] Presets Nghiêng / Chính diện / Từ trên animate correctly; E stays ⟂ B ⟂ x and E, B stay in phase at every angle (screenshot `#mode=em&cam=0,0`, `cam=0,85`, `cam=-120,25`).
-- [ ] No antenna rectangle; axes x, y, z clearly thicker with letters O, x, y, z.
-- [ ] Near/far layering looks right from the back (`cam=150,20`) and from below (`cam=-30,-40`).
-- [ ] `tools/shot.mjs p --perf` ≥ 50 fps; `tools/shot.mjs v7 "mode=em" --all` exit 0; left panel `.seg` still fine in em and waves modes.
-- [ ] HANDOFF.md §State updated in one line (em = rotatable 3D).
+- [x] Dragging on the stage rotates the wave smoothly on desktop and on a 390×844 touch viewport; taps on the spectrum bar still change the band; double-click returns to the default view.
+- [x] Presets Nghiêng / Chính diện / Từ trên animate correctly; E stays ⟂ B ⟂ x and E, B stay in phase at every angle (screenshot `#mode=em&cam=0,0`, `cam=0,85`, `cam=-120,25`).
+- [x] No antenna rectangle; axes x, y, z clearly thicker with letters O, x, y, z.
+- [x] Near/far layering looks right from the back (`cam=150,20`) and from below (`cam=-30,-40`).
+- [x] `tools/shot.mjs p --perf` ≥ 50 fps; `tools/shot.mjs v7 "mode=em" --all` exit 0; left panel `.seg` still fine in em and waves modes.
+- [x] HANDOFF.md §State updated in one line (em = rotatable 3D).
 
 ## Log
 - 2026-11-29 manager: removed the white antenna-mast rectangle at the source (em.js draw step "source").
+- 2026-11-29 executor: em.js rewritten around `proj()` (yaw about y, pitch about screen x, perspective F = 3,5·Lx, auto-fit on the hull of the E and B planes, scale ≤ 1,5, recomputed only when the angle changes). Default view yaw −25°, pitch 15° (−30/18 tilted the x axis too much). 4 half-plane layers sorted by depth of their centre at the turning centre; "back" style only when depth < −0,3·E (else E− turned pale at the default view). Axes drawn between the layers behind and in front; an end-on axis shows ⊙/⊗. Floor = 20 projected lines per frame. main.js: generic `mode.drag/canDrag/dbl/busy` hooks (drag at zoom 1 rotates, double-tap on touch, cursor grab/grabbing, paused redraw while `busy()`). Preset state `state.emView` ('' after a drag). Perf em 55,5 fps.
+- Gotcha: Playwright's dblclick on the canvas hits the start dialog `#dlg` first; dispatch the event to `#cv` in tests.
