@@ -170,10 +170,6 @@ function draw(ctx) {
   }
   arrow(ctx, x0, y0, x0 - KX * bz, y0 + KY * bz, {width: 1.5, size: 7, color: C.rare});
 
-  // source: antenna mast at x0
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0 - 5, y0 + em * 0.55); ctx.lineTo(x0 - 5, y0 - 4); ctx.lineTo(x0 + 5, y0 - 4); ctx.lineTo(x0 + 5, y0 + em * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
-
   if (!L.micro) { triad(ctx); drawBar(ctx); }
 }
 
