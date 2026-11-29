@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-11-29 16:20 UTC
 Needs: –
 Touches: js/modes/em.js, js/main.js (pointer handlers only), css/style.css (only if a cursor rule is needed)
 Model: Opus 5.5 · medium — real 3D camera + drag interaction + depth ordering is design/taste work that a spec can't fully pin down; medium is enough for one file
