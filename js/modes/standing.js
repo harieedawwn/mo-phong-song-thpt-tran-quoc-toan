@@ -6,11 +6,11 @@
 // Only resonant states. Bead count is chosen so every node sits on a bead.
 // Running: string + beads + incident/reflected lanes + axis letters only. Paused: annotate() adds pills, envelope, rulers.
 import {state, set, bus} from '../state.js';
-import {h, chip, toggle, slider, seg, group, lab, slowControl, bind} from '../ui.js';
+import {h, chip, toggle, slider, seg, group, lab, slowControl, bind, beadControl} from '../ui.js';
 import {num, slowText} from '../fmt.js';
 import {clamp, TAU, niceSlow} from '../physics.js';
 import {C, font, pill, text, arrow, ruler, textW} from '../draw/ink.js';
-import {ball, drawBall, BALL, ballDpr} from '../draw/ball.js';
+import {ball, drawBall, BALL, ballDpr, trace} from '../draw/ball.js';
 import {loadArt} from '../art/sprite.js';
 import {ringLayer} from './waves.js';
 
@@ -40,15 +40,15 @@ bus.on('change', e => {
 
 function layout(w, hh) {
   const phone = w < 600, tiny = hh < 300, short = hh < 420, n = state.stN, fr = free();
-  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.inc = state.stInc; L.view = state.stView;
+  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.inc = state.stInc; L.bk = state.beadK;
   const topR = tiny ? 34 : short ? 42 : phone ? 56 : 62, botR = tiny ? 46 : short ? 50 : phone ? 56 : 64;
   const avail = hh - topR - botR;
   const s = clamp(Math.min((avail / 2 + botR - 20) / 165, 0.2 * w / 132), 0.25, 1.0);
   L.s = s; L.xc = Math.round(132 * s + 8); L.xR = w - 40; L.lpx = L.xR - L.xc;
   // incident / reflected lanes above the string (each band = amax + 14, curve half-height A/2 ≤ amax/2); too short → curves over the string
-  L.lanes = state.stInc && state.stView === 'split' && hh >= 380 && (avail - 236) / 4 >= 20;
+  L.lanes = state.stInc;   // always two separate lanes above the string; short stages shrink them (min 14 px)
   if (L.lanes) {
-    L.amax = clamp((avail - 236) / 4, 20, 70); L.lb = L.amax + 14;
+    L.amax = clamp((avail - 236) / 4, 14, 70); L.lb = L.amax + 14;
     L.ly1 = Math.round(topR + L.lb / 2); L.ly2 = Math.round(L.ly1 + L.lb);
     L.cy = Math.round(topR + 2 * L.lb + L.amax + 88);
   } else {
@@ -59,7 +59,7 @@ function layout(w, hh) {
   const dxT = phone ? 17 : 28, q = fr ? 2 * n - 1 : n;
   const m = fr ? Math.max(1, Math.round(L.lpx / q / dxT)) : Math.max(2, Math.round(L.lpx / q / dxT));
   L.m = m; L.N = Math.min(NMAX, q * m + 1); L.dx = L.lpx / (L.N - 1);
-  L.r = clamp(0.27 * L.dx, 4.4, 8.5);
+  L.r = clamp(0.27 * L.dx, 4.4, 8.5) * state.beadK;
   L.lam = fr ? 4 * L.lpx / q : 2 * L.lpx / n; L.K = TAU / L.lam;
   for (let i = 0; i < L.N; i++) S[i] = Math.sin(L.K * i * L.dx);     // steady u = A·S·T, T = −cos ωt (both end types)
   // antinodes from the left (x px from the driver end): fixed x = λ/4 + jλ/2, free x = λ/4 + jλ/2 as well (X = ℓ − x)
@@ -144,7 +144,7 @@ function drawEnd(ctx) {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.n !== state.stN || L.end !== state.stEnd || L.inc !== state.stInc || L.view !== state.stView) layout(L.w, L.h);
+  if (L.n !== state.stN || L.end !== state.stEnd || L.inc !== state.stInc || L.bk !== state.beadK) layout(L.w, L.h);
   sync();
   const {xc, dx, N, r, cy, s, amax, apx: A, e, T, lpx} = L, a = anchor();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -170,8 +170,9 @@ function draw(ctx) {
     ctx.save(); ctx.translate(0, -k); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = k; ctx.stroke(); ctx.restore();
   }
   if (state.stInc) drawInc(ctx);
-  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r + 2), org: ball(BALL.orange, r + 2)};
+  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r), org: ball(BALL.orange, r)};
   const tr = state.track, iR = L.iR, iO = L.iO;
+  if (tr) { trace(ctx, 'v', xs[iR], cy, Math.abs(S[iR]) * A, 0, r); if (iO >= 0) trace(ctx, 'v', xs[iO], cy, Math.abs(S[iO]) * A, 0, r); }
   for (let i = 0; i < N; i++) { if (tr && (i === iR || i === iO)) continue; drawBall(ctx, spr.bead, xs[i], ys[i]); }
   if (free()) {    // ring around the rod at the last bead
     ctx.strokeStyle = '#495057'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(L.xR, ys[N - 1], 6, 2.6, 0, 0, TAU); ctx.stroke();
@@ -221,7 +222,6 @@ function annotate(ctx) {
       if (!(xc - 6 - w >= 4 && tag(ctx, t, xc - 6 - w / 2, y, o))) tag(ctx, t, xc + w / 2 + 4, y, o);
     };
     if (lanes) { lp('Sóng tới →', L.ly1, ORG); lp('Sóng phản xạ ←', L.ly2, BLU); occ.push([xc, L.ly1 - L.lb / 2, xR, L.ly2 + L.lb / 2 - 4]); }
-    else { lp('Sóng tới →', cy - A - r - 84, ORG); lp('Sóng phản xạ ←', cy - A - r - 110, BLU); }
   }
   if (!L.steady) {   // still forming: no nút / bụng / λ/2 yet
     tag(ctx, 'Đang hình thành sóng dừng', xc + lpx / 2, cy + A + r + 28, {size: fs, fill: '#fff', stroke: C.ink2, color: C.ink});
@@ -267,14 +267,6 @@ function annotate(ctx) {
     const xm = xc + (anti[0] + anti[1]) / 2, o = {size: fs - 1, fill: '#fff', stroke: C.track, color: C.track};
     if (!tag(ctx, 'Ngược pha', xm, yB, o)) tag(ctx, 'Ngược pha', xm, yRa - 26, o);
   }
-  // "Chồng lên": at one node the two waves are in antiphase (sum 0), at one antinode in phase (sum 2·A/2)
-  if (inc && !lanes && anti.length) {
-    const xa = xc + anti[Math.min(1, anti.length - 1)], nj = nodes.find(x => x > 1);
-    const o = {size: fs - 1, fill: '#fff', stroke: C.ink2, color: C.ink};
-    const put = (t, x, ys) => { ctx.font = font(fs - 1, 700); const xx = Math.max(4 + (textW(ctx, t) + 14) / 2, Math.min(L.w - 4 - (textW(ctx, t) + 14) / 2, x)); for (const y of ys) if (tag(ctx, t, xx, y, o)) return; };
-    put('Bụng: hai sóng cùng pha', xa, [yB - 28, yB - 56, yRa - 52]);
-    if (nj !== undefined) put('Nút: hai sóng ngược pha', xc + nj, [yN + 28, yN + 56, yC + 28]);
-  }
   // the driver end ≈ node: under the driver body (below the nút row), else right of the body
   const dn = 'Đầu gắn cần rung ≈ nút';
   ctx.font = font(fs - 1, 700);
@@ -313,21 +305,19 @@ function controls() {
   const nSync = () => { nVal.textContent = 'n = ' + state.stN + ' · f = ' + num(fN()) + ' Hz'; };
   bind(nSync);
   const nChips = h('div', {class: 'chips g6'}, ...[1, 2, 3, 4, 5, 6].map(k => chip(String(k), () => state.stN === k, () => set('stN', k), 'sm')));
-  const incView = seg([['split', 'Tách riêng'], ['over', 'Chồng lên']], () => state.stView, v => set('stView', v), 'Cách vẽ sóng tới và sóng phản xạ');
-  bind(() => { incView.hidden = !state.stInc; });
   return [
     group('wave', 'Sóng dừng trên dây',
       seg([['fixed', 'Hai đầu cố định'], ['free', 'Một đầu tự do']], () => state.stEnd, v => set('stEnd', v), 'Đầu dây'),
-      incView,
       lab('freq', 'Số bụng sóng', nVal), nChips,
       lab('transverse', 'Biên độ bụng A', aVal), aS,
       lab('medium', 'Tốc độ truyền v', vVal), vS,
       ...slowControl(20)),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
-        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi hai phần tử ở hai bụng kề nhau'),
+        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi hai phần tử ở hai bụng kề nhau', 'tred'),
         toggle('beads', 'Chỉ phần tử', () => state.beadsOnly, v => set('beadsOnly', v), 'Chỉ vẽ các phần tử và vị trí cân bằng'),
-        toggle('medium', 'Sóng tới – phản xạ', () => state.stInc, v => set('stInc', v), 'Vẽ sóng tới và sóng phản xạ')))
+        toggle('medium', 'Sóng tới – phản xạ', () => state.stInc, v => set('stInc', v), 'Vẽ sóng tới và sóng phản xạ')),
+      ...beadControl())
   ];
 }
 

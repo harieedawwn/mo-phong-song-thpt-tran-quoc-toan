@@ -42,3 +42,23 @@ export function ball(color, r) {
   return sp;
 }
 export function drawBall(ctx, sp, x, y) { ctx.drawImage(sp.c, x - sp.h, y - sp.h, sp.h * 2, sp.h * 2); }
+
+// "Vết quỹ đạo" of the red bead: thin red path (segment or ellipse) + end ticks + hollow VTCB ring (r·0,45). No text.
+// kind 'v' = vertical ±a · 'h' = horizontal ±a · 'e' = ellipse (rx = a, ry = b) · 'r' = ring only. Drawn under the beads; no allocation.
+const TR = 'rgba(224,49,49,.55)';
+export function trace(ctx, kind, x, y, a, b, r) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = TR; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (kind === 'v') { ctx.moveTo(x, y - a); ctx.lineTo(x, y + a); }
+  else if (kind === 'h') { ctx.moveTo(x - a, y); ctx.lineTo(x + a, y); }
+  else if (kind === 'e') { ctx.ellipse(x, y, Math.max(a, 0.5), Math.max(b, 0.5), 0, 0, 6.2832); }
+  ctx.stroke();
+  if (kind === 'v' || kind === 'h') {
+    const t = Math.max(3, r * 0.6); ctx.lineWidth = 1; ctx.beginPath();
+    if (kind === 'v') { ctx.moveTo(x - t, y - a); ctx.lineTo(x + t, y - a); ctx.moveTo(x - t, y + a); ctx.lineTo(x + t, y + a); }
+    else { ctx.moveTo(x - a, y - t); ctx.lineTo(x - a, y + t); ctx.moveTo(x + a, y - t); ctx.lineTo(x + a, y + t); }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, 6.2832); ctx.stroke();
+  ctx.restore();
+}

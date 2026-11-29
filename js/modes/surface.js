@@ -3,11 +3,11 @@
 //   deep:    a = b = A·e^(−k·d)            shallow: a = A·cosh(k(h−d))/sinh(kh), b = A·sinh(k(h−d))/sinh(kh)
 // The surface line is drawn through the (displaced) top-row particles, so sharper crests / flatter troughs come out by themselves.
 import {state, set} from '../state.js';
-import {h, chip, toggle, slider, group, lab, seg, slowControl} from '../ui.js';
+import {h, chip, toggle, slider, group, lab, seg, slowControl, beadControl} from '../ui.js';
 import {lenParts, freqParts, slowText} from '../fmt.js';
 import {clamp, TAU} from '../physics.js';
 import {C, font, pill, text, arrow, ruler, head, textW} from '../draw/ink.js';
-import {ball, drawBall, BALL, ballDpr} from '../draw/ball.js';
+import {ball, drawBall, BALL, ballDpr, trace} from '../draw/ball.js';
 import {loadArt} from '../art/sprite.js';
 
 const duck = loadArt('duck');
@@ -42,7 +42,7 @@ function layout(w, hh) {
   L.micro = hh < 300;
   L.cols = phone ? 20 : 30; L.rows = phone ? 8 : 10;
   L.dx = w / (L.cols - 0.5);
-  L.r = phone ? 3.5 : 5.7; spr = null;
+  L.r = (phone ? 3.5 : 5.7) * state.beadK; L.bk = state.beadK; spr = null;
   L.amax = L.micro ? 14 : clamp(hh * 0.075, 14, 44);
   L.legend = L.micro ? 0 : 52;
   L.top0 = L.micro ? 10 : phone ? 100 : 78;           // room for ruler + crest labels
@@ -91,21 +91,13 @@ function curve(d, n) {        // dense material line at depth d → sx/sy0
 }
 function pathCurve(ctx, n, move) { for (let i = 0; i < n; i++) (i || !move) ? ctx.lineTo(sx[i], sy0[i]) : ctx.moveTo(sx[i], sy0[i]); }
 
-function orbit(ctx, cx, cy, a, b, arrowOn) {
-  ctx.setLineDash([5, 4]);                                       // dashed outline (orbit is a path, not a solid object)
-  ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(a, 0.6), Math.max(b, 0.6), 0, 0, TAU); ctx.stroke();
-  ctx.setLineDash([]);
-  if (arrowOn && a > 8) {                     // clockwise: at the right-hand point the motion is downward
-    ctx.fillStyle = C.track; head(ctx, cx + a, cy + (b > 5 ? 3 : 0), Math.PI / 2, 7);
-  }
-}
-
 function draw(ctx) {
   if (!L.w) return;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.w, L.h); ctx.clip();
   try { drawInner(ctx); } finally { ctx.restore(); }
 }
 function drawInner(ctx) {
+  if (L.bk !== state.beadK) layout(L.w, L.h);
   syncWave();
   const {w, fs} = L, y0 = P.y0;
   const cols = P.deep ? L.cols : Math.round(L.cols * 0.72), rows = P.deep ? L.rows : 6, dx = w / (cols - 0.5);
@@ -132,7 +124,7 @@ function drawInner(ctx) {
   for (const r of rowsT) { const rr = Math.min(rows - 1, r); if (tr.indexOf(rr) < 0) tr.push(rr); }
   Z.cols = cols; Z.rows = rows; Z.dx = dx; Z.dz = dz; Z.tx0 = tx0; Z.tr = tr; Z.xp = Math.round(cols * 0.7) * dx;
   const isT = (i, j) => state.track && i === tc && tr.indexOf(j) >= 0;
-  if (!spr) spr = [ball(BALL.blue, L.r), ball(BALL.red, L.r + 1.8)];
+  if (!spr) spr = [ball(BALL.blue, L.r), ball(BALL.red, L.r)];
   const sb = spr[0];
   for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) {
     if (isT(i, j)) continue;
@@ -149,7 +141,8 @@ function drawInner(ctx) {
   if (state.track) {
     for (const j of tr) {
       const d = j * dz, cy = y0 + d, a = axA(d), b = axB(d);
-      if (state.orbits) { ctx.strokeStyle = C.track; ctx.lineWidth = 1.6; orbit(ctx, tx0, cy, a, b, true); }
+      trace(ctx, state.orbits ? 'e' : 'r', tx0, cy, a, b, L.r);
+      if (state.orbits && a > 8) { ctx.fillStyle = C.track; head(ctx, tx0 + a, cy + (b > 5 ? 3 : 0), Math.PI / 2, 7); }   // clockwise: down at the right-hand point
     }
     for (const j of tr) {
       particle(tx0, j * dz);
@@ -247,8 +240,9 @@ function controls() {
       ...slowControl(20)),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
-        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi các phần tử màu đỏ'),
-        toggle('surface', 'Quỹ đạo', () => state.orbits, v => set('orbits', v))))
+        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi các phần tử màu đỏ', 'tred'),
+        toggle('surface', 'Quỹ đạo', () => state.orbits, v => set('orbits', v))),
+      ...beadControl())
   ];
 }
 

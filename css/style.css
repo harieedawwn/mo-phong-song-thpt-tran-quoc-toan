@@ -97,6 +97,7 @@ button{-webkit-tap-highlight-color:transparent}
 .tg:hover{border-color:var(--line2)}
 .tg[aria-pressed=true]{border-color:var(--red-dark);color:var(--ink);box-shadow:inset 0 -3px 0 var(--red)}
 .tg[aria-pressed=true] svg{color:var(--red)}
+.tg.tred svg,.tg.tred[aria-pressed=true] svg{color:#e03131}
 /* thanh trượt phẳng: rãnh + phần đã chọn là hai khối màu đặc */
 .rng{position:relative;height:22px}
 .rng .trk,.rng .fil{position:absolute;left:0;top:8.5px;height:5px;border-radius:3px;pointer-events:none}

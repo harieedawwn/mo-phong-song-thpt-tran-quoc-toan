@@ -2,11 +2,11 @@
 // bead–spring chain (beads move ↔, the same driver lying on its side). u(x,t) = A·sin(ωt − kx) for x ≤ front (makeWave()).
 // Running: only objects + the axis letters O, x, u. Paused: annotate() adds labels, λ rulers, VTCB guide (SPEC §3.1).
 import {state, set, bus} from '../state.js';
-import {h, chip, toggle, slider, seg, group, lab, slowControl} from '../ui.js';
+import {h, chip, toggle, slider, seg, group, lab, slowControl, beadControl} from '../ui.js';
 import {freqParts, lenParts, slowText} from '../fmt.js';
 import {clamp, makeWave} from '../physics.js';
 import {C, font, pill, text, arrow, ruler, textW} from '../draw/ink.js';
-import {ball, drawBall, BALL, ballDpr} from '../draw/ball.js';
+import {ball, drawBall, BALL, ballDpr, trace} from '../draw/ball.js';
 import {loadArt} from '../art/sprite.js';
 
 const F_MIN = 0.2, F_MAX = 5, A_MIN = 1, A_MAX = 10, V_MIN = 0.5, V_MAX = 4;
@@ -51,7 +51,7 @@ function layout(w, hh) {
   L.xc = Math.round(132 * s + 8); L.ropeR = w - 26; L.ropeW = L.ropeR - L.xc;
   L.N = clamp(Math.round(L.ropeW / (phone ? 17 : 28)), 18, 40);     // v5: bigger beads
   L.dx = L.ropeW / (L.N - 1);
-  L.r = clamp(0.25 * L.dx, 4.4, 8.5);
+  L.r = clamp(0.25 * L.dx, 4.4, 8.5) * state.beadK; L.bk = state.beadK;
   L.tI = Math.round(L.N * 0.3); L.xt = L.xc + L.tI * L.dx;
   L.lh = lh; L.topRow = topRow;
   const showR = state.lane !== 'spring', showS = state.lane !== 'rope';
@@ -101,7 +101,8 @@ function drawRope(ctx) {
     ctx.strokeStyle = '#7a828c'; ctx.lineWidth = 3.4 * k; ctx.stroke();
     ctx.save(); ctx.translate(0, -k); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = k; ctx.stroke(); ctx.restore();
   }
-  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r + 2)};
+  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r)};
+  if (state.track) trace(ctx, 'v', xs[L.tI], cy, L.apx, 0, r);
   for (let i = 0; i < N; i++) { if (state.track && i === L.tI) continue; drawBall(ctx, spr.bead, xs[i], ys[i]); }
   if (state.track) drawBall(ctx, spr.red, xs[L.tI], ys[L.tI]);
   // driver upright: body fixed, shaft slides by u(0,t) and carries the rope end
@@ -132,7 +133,8 @@ function drawSpring(ctx) {
     ctx.strokeStyle = '#ced4da'; ctx.lineWidth = 3.2; ctx.stroke();
     ctx.strokeStyle = '#495057'; ctx.lineWidth = 1.3; ctx.stroke();
   }
-  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r + 2)};
+  if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r)};
+  if (state.track) trace(ctx, 'h', L.xt, cy, L.aspr, 0, r);
   for (let i = 0; i < N; i++) { if (state.track && i === L.tI) continue; drawBall(ctx, spr.bead, xs[i], cy); }
   if (state.track) drawBall(ctx, spr.red, xs[L.tI], cy);
   // same driver lying on its side: shaft slides along x by u(0,t) and pushes the first bead
@@ -144,7 +146,7 @@ function drawSpring(ctx) {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.lane !== state.lane) layout(L.w, L.h);
+  if (L.lane !== state.lane || L.bk !== state.beadK) layout(L.w, L.h);
   syncWave();
   if (state.beadsOnly) {
     if (!rings) {
@@ -275,8 +277,9 @@ function controls() {
     group('show', 'Hiển thị',
       seg([['both', 'Cả hai'], ['rope', 'Sóng ngang'], ['spring', 'Sóng dọc']], () => state.lane, v => set('lane', v), 'Loại sóng hiển thị'),
       h('div', {class: 'tgs'},
-        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)'),
-        toggle('beads', 'Chỉ phần tử', () => state.beadsOnly, v => set('beadsOnly', v), 'Chỉ vẽ các phần tử và vị trí cân bằng')))
+        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred'),
+        toggle('beads', 'Chỉ phần tử', () => state.beadsOnly, v => set('beadsOnly', v), 'Chỉ vẽ các phần tử và vị trí cân bằng')),
+      ...beadControl())
   ];
 }
 

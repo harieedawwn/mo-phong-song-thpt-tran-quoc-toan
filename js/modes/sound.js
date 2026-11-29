@@ -1,10 +1,10 @@
 // Sóng dọc – Sóng âm: air layers (dot grid) displaced along x by u(x,t); colours from −∂u/∂x (vùng nén / vùng giãn).
 import {state, set, bus} from '../state.js';
-import {h, seg, chip, toggle, slider, group, lab, slowControl, bind} from '../ui.js';
+import {h, seg, chip, toggle, slider, group, lab, slowControl, bind, beadControl} from '../ui.js';
 import {lenParts, freqParts, slowText} from '../fmt.js';
 import {SPEED, MEDIUM, HEARING, clamp, describePitch, niceSlow, makeWave} from '../physics.js';
 import {C, font, pill, text, arrow, ruler, roundRect, textW} from '../draw/ink.js';
-import {ball, drawBall, BALL, ballDpr} from '../draw/ball.js';
+import {ball, drawBall, BALL, ballDpr, trace} from '../draw/ball.js';
 import {loadArt, layoutLabels, drawLabels} from '../art/sprite.js';
 import {loadImg, loadAnchors, baked} from '../art/raster.js';
 
@@ -305,7 +305,7 @@ function layout(w, hh) {
     ear.nrm = {x: L.airR + GAP, y: cy - EAR_AX * se, s: se};
   }
   zoomPlace(w, hh);
-  L.r = clamp(Math.min(L.dx, L.dy) * 0.3, 3, 4.4);
+  L.r = clamp(Math.min(L.dx, L.dy) * 0.3, 3, 4.4) * state.beadK; L.bk = state.beadK;
   L.trackCol = Math.round(L.cols * 0.27);
   restX = new Float32Array(L.cols);
   for (let i = 0; i < L.cols; i++) restX[i] = (i + 1) * L.dx;          // first layer = one dx in front of the cone face (x = 0)
@@ -361,7 +361,7 @@ function syncWave() {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.srcKey !== state.source || L.medKey !== state.medium) layout(L.w, L.h);
+  if (L.srcKey !== state.source || L.medKey !== state.medium || L.bk !== state.beadK) layout(L.w, L.h);
   syncWave();
   if (zoom && state.medium !== 'air') setZoom(false);
   if (zoomOn()) { buildLabels(ctx); ear.draw(ctx, earDrive()); return; }
@@ -386,8 +386,9 @@ function draw(ctx) {
   }
 
   // --- air spheres: uniform blue while running; paused → nén orange / giãn pale blue (one sprite per class, drawImage only)
-  if (!spr) spr = [ball(BALL.blue, r), ball(BALL.orange, r), ball(BALL.pale, r), ball(BALL.red, r + 1.8)];
+  if (!spr) spr = [ball(BALL.blue, r), ball(BALL.orange, r), ball(BALL.pale, r), ball(BALL.red, r)];
   const sprites = spr;
+  if (state.track) trace(ctx, 'h', airL + restX[L.trackCol], fieldTop + (rows - 0.5) * dy, wave.A, 0, r);
   for (let pass = 0; pass < (still ? 3 : 1); pass++) {
     const sp = sprites[pass];
     for (let i = 0; i < cols; i++) {
@@ -694,7 +695,8 @@ function controls() {
       ...slowControl()),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
-        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)')))
+        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')),
+      ...beadControl())
   ];
 }
 

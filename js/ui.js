@@ -67,8 +67,8 @@ export function seg(opts, get, setter, label) {
       return b;
     }));
 }
-export function toggle(ic, label, get, setter, tip) {
-  const b = h('button', {type: 'button', class: 'tg', 'aria-pressed': 'false', title: tip || label, 'aria-label': tip || label, onclick: () => setter(!get())}, icon(ic, 18), h('span', {text: label}));
+export function toggle(ic, label, get, setter, tip, cls) {
+  const b = h('button', {type: 'button', class: 'tg' + (cls ? ' ' + cls : ''), 'aria-pressed': 'false', title: tip || label, 'aria-label': tip || label, onclick: () => setter(!get())}, icon(ic, 18), h('span', {text: label}));
   bind(() => b.setAttribute('aria-pressed', String(!!get())));
   return b;
 }
@@ -95,6 +95,14 @@ export function slowControl(maxN = 1e5) {
     },
     sync: () => { val.textContent = slowText(state.slow); }});
   return [lab('slow', 'Làm chậm', val), s];
+}
+// "Cỡ hạt" slider (×0,6 … ×1,8), shared by waves / standing / sound / surface; saved in localStorage.
+export function beadControl() {
+  const val = h('span', {class: 'val'});
+  const s = slider({min: 6, max: 18, step: 1, label: 'Cỡ hạt', pos: () => Math.round(state.beadK * 10),
+    apply: p => { const k = p / 10; if (k !== state.beadK) { set('beadK', k); try { localStorage.setItem('beadK', String(k)); } catch (e) {} } },
+    sync: () => { val.textContent = '×' + String(state.beadK).replace('.', ','); }});
+  return [lab('beads', 'Cỡ hạt', val), s];
 }
 export const lab = (ic, text, valEl) => h('div', {class: 'lab'}, h('span', {class: 'ic'}, icon(ic, 15), text), valEl || null);
 // A controls group; `tab` is its id in the phone bottom sheet ("wave" | "show").
