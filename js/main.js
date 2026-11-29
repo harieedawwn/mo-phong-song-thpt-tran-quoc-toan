@@ -194,6 +194,7 @@ window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), play, pause, restart, setMod
 if (/src=talker/.test(location.hash)) state.source = 'talker';   // checker / teacher link: #mode=sound&src=talker
 { const mm = /med=(air|water)/.exec(location.hash); if (mm) state.medium = mm[1]; }   // checker / teacher link: #mode=sound&med=water
 if (/end=free/.test(location.hash)) state.stEnd = 'free';          // #mode=standing&end=free
+if (/stview=over/.test(location.hash)) state.stView = 'over';       // #mode=standing&stview=over
 if (/beads=1/.test(location.hash)) state.beadsOnly = true;         // &beads=1 → Chỉ phần tử
 setMode(modeFromHash() || 'waves');
 resize();

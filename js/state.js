@@ -38,6 +38,7 @@ export const state = {
   stEnd: 'fixed',   // fixed (hai đầu cố định) | free (một đầu tự do)
   stA: 4,           // cm, biên độ bụng
   stv: 6,           // m/s
+  stView: 'split',  // 'split' = incident / reflected in own lanes · 'over' = both on the string's axis (Chồng lên)
   stInc: true,      // show incident + reflected waves (v6 default on)
   beadsOnly: false  // Chỉ phần tử (waves + standing)
 };

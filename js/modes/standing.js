@@ -40,13 +40,13 @@ bus.on('change', e => {
 
 function layout(w, hh) {
   const phone = w < 600, tiny = hh < 300, short = hh < 420, n = state.stN, fr = free();
-  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.inc = state.stInc;
+  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.inc = state.stInc; L.view = state.stView;
   const topR = tiny ? 34 : short ? 42 : phone ? 56 : 62, botR = tiny ? 46 : short ? 50 : phone ? 56 : 64;
   const avail = hh - topR - botR;
   const s = clamp(Math.min((avail / 2 + botR - 20) / 165, 0.2 * w / 132), 0.25, 1.0);
   L.s = s; L.xc = Math.round(132 * s + 8); L.xR = w - 40; L.lpx = L.xR - L.xc;
   // incident / reflected lanes above the string (each band = amax + 14, curve half-height A/2 ≤ amax/2); too short → curves over the string
-  L.lanes = state.stInc && hh >= 380 && (avail - 236) / 4 >= 20;
+  L.lanes = state.stInc && state.stView === 'split' && hh >= 380 && (avail - 236) / 4 >= 20;
   if (L.lanes) {
     L.amax = clamp((avail - 236) / 4, 20, 70); L.lb = L.amax + 14;
     L.ly1 = Math.round(topR + L.lb / 2); L.ly2 = Math.round(L.ly1 + L.lb);
@@ -144,7 +144,7 @@ function drawEnd(ctx) {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.n !== state.stN || L.end !== state.stEnd || L.inc !== state.stInc) layout(L.w, L.h);
+  if (L.n !== state.stN || L.end !== state.stEnd || L.inc !== state.stInc || L.view !== state.stView) layout(L.w, L.h);
   sync();
   const {xc, dx, N, r, cy, s, amax, apx: A, e, T, lpx} = L, a = anchor();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -267,6 +267,14 @@ function annotate(ctx) {
     const xm = xc + (anti[0] + anti[1]) / 2, o = {size: fs - 1, fill: '#fff', stroke: C.track, color: C.track};
     if (!tag(ctx, 'Ngược pha', xm, yB, o)) tag(ctx, 'Ngược pha', xm, yRa - 26, o);
   }
+  // "Chồng lên": at one node the two waves are in antiphase (sum 0), at one antinode in phase (sum 2·A/2)
+  if (inc && !lanes && anti.length) {
+    const xa = xc + anti[Math.min(1, anti.length - 1)], nj = nodes.find(x => x > 1);
+    const o = {size: fs - 1, fill: '#fff', stroke: C.ink2, color: C.ink};
+    const put = (t, x, ys) => { ctx.font = font(fs - 1, 700); const xx = Math.max(4 + (textW(ctx, t) + 14) / 2, Math.min(L.w - 4 - (textW(ctx, t) + 14) / 2, x)); for (const y of ys) if (tag(ctx, t, xx, y, o)) return; };
+    put('Bụng: hai sóng cùng pha', xa, [yB - 28, yB - 56, yRa - 52]);
+    if (nj !== undefined) put('Nút: hai sóng ngược pha', xc + nj, [yN + 28, yN + 56, yC + 28]);
+  }
   // the driver end ≈ node: under the driver body (below the nút row), else right of the body
   const dn = 'Đầu gắn cần rung ≈ nút';
   ctx.font = font(fs - 1, 700);
@@ -305,9 +313,12 @@ function controls() {
   const nSync = () => { nVal.textContent = 'n = ' + state.stN + ' · f = ' + num(fN()) + ' Hz'; };
   bind(nSync);
   const nChips = h('div', {class: 'chips g6'}, ...[1, 2, 3, 4, 5, 6].map(k => chip(String(k), () => state.stN === k, () => set('stN', k), 'sm')));
+  const incView = seg([['split', 'Tách riêng'], ['over', 'Chồng lên']], () => state.stView, v => set('stView', v), 'Cách vẽ sóng tới và sóng phản xạ');
+  bind(() => { incView.hidden = !state.stInc; });
   return [
     group('wave', 'Sóng dừng trên dây',
       seg([['fixed', 'Hai đầu cố định'], ['free', 'Một đầu tự do']], () => state.stEnd, v => set('stEnd', v), 'Đầu dây'),
+      incView,
       lab('freq', 'Số bụng sóng', nVal), nChips,
       lab('transverse', 'Biên độ bụng A', aVal), aS,
       lab('medium', 'Tốc độ truyền v', vVal), vS,

@@ -126,6 +126,19 @@ function buildCanal() {
 }
 AN.ready.then(buildCanal);
 let sprC = null, sprCr = 0;
+// edge-faded copy of the baked ear bitmap (built once per bitmap size; alpha = horizontal x vertical edge ramps)
+let fadeSrc = null, fadeC = null;
+function fadedEar(b) {
+  if (!b) return null;
+  if (fadeSrc === b && fadeC.width === b.width && fadeC.height === b.height) return fadeC;
+  const w = b.width, h = b.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(b, 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  const ramp = (x0, y0, x1, y1, n) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(n, '#000'); q.addColorStop(1 - n, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  ramp(0, 0, w, 0, 0.07); ramp(0, 0, 0, h, 0.09);
+  fadeSrc = b; fadeC = c;
+  return c;
+}
 const earBase = () => {                                                   // wave x of the canal entrance in the disc = column end + gap + distance to the entrance
   const a = AN.data && AN.data.ear, ex = a && a.canal ? a.canal[0][0] : 329;
   return L.airR - L.airL + GAP + ip(ex, 0)[0] * ear.nrm.s;
@@ -140,10 +153,9 @@ const ear = {
   // drv.phase = nerve-pulse phase 0…1, −1 while the wave has not reached the ear
   draw(ctx, drv) {
     const s = this.s, dpr = ballDpr(), X = this.x, Y = this.y, k = ES * s, g = this.disc(), ri = RI * s, a = AN.data && AN.data.ear;
-    // lens content, clipped to the circle
-    ctx.save(); ctx.beginPath(); ctx.arc(g.x, g.y, ri, 0, 6.2832); ctx.clip();
-    ctx.fillStyle = '#f8f4ec'; ctx.fillRect(g.x - ri, g.y - ri, ri * 2, ri * 2);
-    const ox = g.x - LCX * k, oy = g.y - LCY * k, eb = baked(iEar, 1672 * k, 1254 * k, dpr);
+    // ear section as it is, rectangular edges faded into the paper
+    ctx.save();
+    const ox = g.x - LCX * k, oy = g.y - LCY * k, eb = fadedEar(baked(iEar, 1672 * k, 1254 * k, dpr));
     if (eb && a) {
       ctx.drawImage(eb, ox, oy, 1672 * k, 1254 * k);
       const ear0 = earBase(), sRef = this.nrm.s, zf = s / sRef, wk = ES * sRef;        // wk: image px → "normal view" screen px (wave sampling)
@@ -182,11 +194,7 @@ const ear = {
       }
     }
     ctx.restore();
-    // bezel + glass sheen
-    ctx.strokeStyle = '#2f353d'; ctx.lineWidth = (RB - RI) * s; ctx.beginPath(); ctx.arc(g.x, g.y, (RB + RI) / 2 * s, 0, 6.2832); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.x, g.y, ri, 0, 6.2832); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3 * s + 1; ctx.beginPath(); ctx.arc(g.x, g.y, ri * 0.9, 3.5, 4.4); ctx.stroke();
-    // round "phóng to" / "thu nhỏ" button on the bezel (icon only: magnifier + / −)
+    // round "phóng to" / "thu nhỏ" button at the top-right of the ear (icon only: magnifier + / −)
     const ba = -0.78, br = Math.max(15, g.r * 0.075), bx = g.x + Math.cos(ba) * g.r * 0.985, by = g.y + Math.sin(ba) * g.r * 0.985;
     this.btn.x = bx; this.btn.y = by; this.btn.r = br;
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#15181d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, br, 0, 6.2832); ctx.fill(); ctx.stroke();
@@ -395,8 +403,6 @@ function draw(ctx) {
   // --- one air layer outlined + tracked particle (red) with VTCB tick and ↔ arrow
   if (state.track) {
     const x0 = airL + restX[L.trackCol], x = x0 + wave.u(restX[L.trackCol]);
-    ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.5;
-    ctx.beginPath(); roundRect(ctx, x - dx * 0.46, fieldTop + 1, dx * 0.92, rows * dy - 2, 4); ctx.stroke();
     const yd = fieldTop + (rows - 0.5) * dy;
     drawBall(ctx, spr[3], x, yd);
   }
