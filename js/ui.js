@@ -189,7 +189,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
       onclick: () => {
         if (!deskMQ.matches) { onMode(g === 'mech' ? lastMech : list[0].id); return; }   // phone: group tab selects its mode
         setOpen(open === g ? null : g);
-      }}, icon(list[0].icon, 18), h('span', {class: 'gl', text: label}), icon('chev', 16, 'chev'));
+      }}, icon(list[0].icon, 18), h('span', {class: 'gl', text: label}), h('span', {class: 'gcur'}), icon('chev', 16, 'chev'));
     groups[g] = {btn, lst};
     return [btn, lst];
   };
@@ -235,9 +235,26 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
       tabs.dataset.g = m.group;
       for (const k in groups) groups[k].btn.setAttribute('aria-selected', String(k === m.group));
       if (cur !== m.group) { cur = m.group; setOpen(m.group); }   // the current mode's group opens on load / group change
+      groups[m.group].btn.querySelector('.gcur').textContent = m.title;
+      for (const k in groups) if (k !== m.group) groups[k].btn.querySelector('.gcur').textContent = '';
       buildControls(m);
+      fitSide();
     }
   };
+  // Desktop: everything in the left column must fit without scrolling. Step 1 = compact sizes, step 2 = fold the mode list
+  // (the group button then shows the current mode's name). Re-run on resize and after every mode change.
+  function fitSide() {
+    const app = $('app'), side = $('side');
+    if (!app || !side) return;
+    app.classList.remove('tight');
+    if (!deskMQ.matches) return;
+    const over = () => side.scrollHeight > side.clientHeight + 1 || grps.scrollHeight > grps.clientHeight + 1;
+    if (open !== cur) setOpen(cur);
+    if (!over()) return;
+    app.classList.add('tight');
+    if (over()) setOpen(null);
+  }
+  addEventListener('resize', () => { clearTimeout(fitSide.t); fitSide.t = setTimeout(fitSide, 120); });
 }
 export function toggleFull(on) {
   try {
