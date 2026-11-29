@@ -311,7 +311,7 @@ function controls() {
       lab('freq', 'Số bụng sóng', nVal), nChips,
       lab('transverse', 'Biên độ bụng A', aVal), aS,
       lab('medium', 'Tốc độ truyền v', vVal), vS,
-      ...slowControl(20)),
+      ...slowControl()),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi hai phần tử ở hai bụng kề nhau', 'tred'),

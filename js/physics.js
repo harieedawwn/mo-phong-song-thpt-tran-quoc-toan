@@ -20,7 +20,7 @@ export function niceSlow(f, target = 1.6) {
   const want = Math.max(1, f / target), e = Math.floor(Math.log10(want));
   let best = 1, bd = Infinity;
   for (const m of [1, 2, 5, 10]) { const n = m * 10 ** e, d = Math.abs(Math.log(n / want)); if (d < bd) { bd = d; best = n; } }
-  return 1 / best;
+  return Math.max(1 / 20, 1 / best);   // never slower than ×20 (teacher request)
 }
 
 /**
