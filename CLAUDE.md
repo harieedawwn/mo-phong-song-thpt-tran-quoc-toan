@@ -4,22 +4,15 @@
 **Canvas 2D + SVG art files, no libraries, no build step**. Deployed by GitHub Pages on every push to `main`
 (`.github/workflows/pages.yml` uploads the whole folder). Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/
 
-v3 rebuild = **finished (Phase 19)**; any new work = new phase in `TASK.md`. Was: **v3 rebuild** (big clean stage, labels only when paused, 3D-looking spheres and shaded SVG art).
-`SPEC.md` = what to build, `TASK.md` = phases. Work on exactly **one phase per session**.
+State: v7 finished (laptop UI redesign, sea-blue theme, standing waves, 3D EM). History: `docs/history.md` (never read it).
+`SPEC.md` = what to build (partly older than v7 – where it disagrees with `HANDOFF.md` §State, HANDOFF wins). Phases = `docs/phases/Pxx-*.md`, one file each.
+Bugs/wishes from the owner: `docs/INBOX.md`. The manager chat plans phases; the executor prompt (pasted by the owner) says how to claim one.
 
-## Session routine (the owner pastes a short prompt; this is the full procedure)
-1. `git pull --ff-only origin main`. CLAUDE.md is already in your context – do not re-read it.
-2. Find the phase: `grep -n '^## Phase' TASK.md` → first `[~]`, else first `[ ]`; read the TASK header + that section only. None left → report "Đã xong toàn bộ".
-3. **Model gate:** if the phase names another model than yours, change nothing and reply only:
-   "Phase N cần <model> – gõ /clear, /model <model> rồi dán lại prompt."
-4. Mark `[~]`. Read only the SPEC sections the phase lists (`grep -n '^#' SPEC.md`, partial reads) and the listed files (grep inside big ones).
-5. `node tools/serve.mjs &`. Visual phase → `node tools/shot.mjs before<N> <hash> --paused` (do not open these yet).
-6. Do the checkboxes of this ONE phase.
-7. Verify once at the end (not after every small edit): `node --check` on changed JS, `shot.mjs after<N> … --paused` (+`--all` if the phase says)
-   must exit 0; open desk, phone, desk-paused (+ before-desk-paused to compare, + any viewport the checker flagged). One fix round, then re-shoot once.
-8. Tick boxes, `[x]` (or `[!]` + one-line note), one Log line, `version.json`, Vietnamese commit(s), `git push origin main`.
-9. Deploy check (light): wait 60 s, fetch `version.json` once (one retry after 30 s). Full 5-retry check only in Phase 19.
-10. Report in Vietnamese, ≤ 5 lines: phase + kết quả, số liệu đã kiểm, commit + deploy, phase tiếp theo + model, "Gõ /clear rồi dán lại prompt."
+## Executor checklist (on top of the pasted prompt)
+- `node tools/serve.mjs &` then visual phases shoot `before`/`after` with `tools/shot.mjs` (exit 0 = no console error, no 404, no scrollbar, school name on one line).
+- Verify once at the end, open only the PNGs you need; `--perf` ≥ 50 fps when drawing code changed. Bump `version.json` in the last commit.
+- Deploy = every push to `main` (GitHub Pages workflow, build + deploy jobs). After pushing: `gh run list -L 1` must say success.
+- Report to the owner in Vietnamese, ≤ 5 lines.
 
 ## Save tokens (important)
 - **No subagents / Task / Explore agents**, no web search, no package installs beyond `tools/` (Playwright is already set up).
@@ -27,10 +20,10 @@ v3 rebuild = **finished (Phase 19)**; any new work = new phase in `TASK.md`. Was
 - Edit in place; never rewrite or print whole files that only need a few changes. No refactors outside the phase.
 - While drawing SVG art, iterate with `--page=art/<file>.svg` shots (1 image) instead of full-app shots (several images).
 
-## Code map (v3 – finished)
+## Code map
 - `index.html`, `css/style.css` (phone layouts at the end), `fonts/` – shell, header, left panel, stage.
 - `js/main.js` – loop, resize/DPR, mode routing (`#mode=` + aliases), calls `draw` every frame and `annotate` only when paused, `window.__app`.
-- `js/state.js` – store + bus. `js/ui.js` – DOM helpers, controls, tabs, toolbar, help, play button. `js/fmt.js` – Vietnamese numbers.
+- `js/state.js` – store + bus. `js/ui.js` – DOM helpers, controls, side column (accordion nav, fitSide auto-compact, collapse tab), play bar (↻ ▶ ⏭ 🔊), start dialog (fullscreen?). `js/fmt.js` – Vietnamese numbers.
 - `js/physics.js` – `makeWave()`, speeds, pitch text. `js/audio.js` – WebAudio (muted by default).
 - `js/modes/` – `waves.js` (sóng ngang + sóng dọc), `sound.js` (sóng âm), `surface.js` (sóng mặt), `standing.js` (sóng dừng, nút luôn trùng hạt), `em.js` (sóng điện từ).
 - `js/draw/` – `grid.js` (paper background), `ink.js` (pills, arrows, rulers, `fx.a`), `ball.js` (3D sphere sprites).
@@ -44,7 +37,7 @@ v3 rebuild = **finished (Phase 19)**; any new work = new phase in `TASK.md`. Was
 - **While the wave runs, no text on the stage** (axis letters O, x, u only). All labels/rulers/readouts appear only when paused (SPEC §1).
 - **Depth is wanted:** gradients and baked shadows are allowed (v2's no-gradient rule is cancelled). Still forbidden: neon, glow/bloom,
   CSS `filter`/`backdrop-filter`, `shadowBlur` in per-frame loops, WebGL, any library, network fonts/requests.
-- Keep the school identity: title **THÍ NGHIỆM MÔ PHỎNG SÓNG** (v7: accent sea-blue, top of the left column) and school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line (v7: bottom-right corner of the stage).
+- Keep the school identity (layout per HANDOFF): title **THÍ NGHIỆM MÔ PHỎNG SÓNG** (v7: accent sea-blue, top of the left column) and school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line (v7: bottom-right corner of the stage).
 - **No scrollbar** (page or panels) at any checker size. **Fast on phones and in the Zalo in-app browser** (≥ 50 fps, no per-frame allocation).
 - All URLs **relative** (site lives under `/mo-phong-song-thpt-tran-quoc-toan/`). File names are case-sensitive.
 - Graphics may only get better: compare before/after screenshots; revert anything not clearly better.

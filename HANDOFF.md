@@ -1,0 +1,32 @@
+# HANDOFF – Mô phỏng sóng (manager memory, 2026-11-29)
+Read with the `the-manager` skill. Repo: github.com/harieedawwn/mo-phong-song-thpt-tran-quoc-toan (branch `main`, push straight to main).
+Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read CLAUDE.md first (stack, rules, commands).
+
+## Context
+- Static teaching web app for Vật lí 11 *Kết nối tri thức*, used by a teacher on a laptop + classroom projector, students on phones (often inside Zalo). Feedback arrives from the teacher ("thầy") through the owner, usually as screenshots with crude paint marks + short Vietnamese notes; the owner sometimes numbers images off by one – match by content.
+- Plain HTML/CSS/ES modules, Canvas 2D, SVG + WebP art. No libraries, no build. Deploy = push to main (Pages workflow with separate build/deploy jobs – a single-job version failed twice with "No artifacts named github-pages").
+- Checker: `tools/shot.mjs` (5 viewports, `--paused`, `--all`, `--perf`). Hash params for checker links: `mode=`, `src=talker`, `end=free`, `beads=1`, `zoom=1`, `side=0`, `nodlg=1`. In this cloud sandbox use `CHROME=/usr/bin/google-chrome`.
+
+## Owner: likes / dislikes
+- Wants: compact, clean, "xịn" UI focused on the simulation; everything visible without scrolling or Ctrl+/-; fixes done fast; short Vietnamese answers; physics exactly as SGK KNTT.
+- Cost-sensitive: hates Opus/high everywhere, hates quality drops too. Small fixes → the manager does them directly in the repo (no phase). Phases only for multi-file work.
+- Laptop UI is the priority; phone layout is accepted as is (only colour changes there unless asked).
+- Was annoyed by: things "done" but broken (shared CSS removed → every panel's `.seg` broke), "phase done" when work sat on a `claude/*` branch, slow-motion ranges in the thousands, clutter of overlapping dashed lines.
+
+## Avoid (all said by the owner/teacher)
+- No text on the stage while running (only axis letters); labels/rulers only when paused.
+- No overlaying incident/reflected waves ON the string (judged "sai và loạn"). Standing: one separate graph ABOVE the string with Sóng tới / Sóng phản xạ / Sóng tổng hợp, each toggleable; velocity arrows on the dots only when paused.
+- No listener head, no round magnifier/bezel around the ear (ear section shown plain, edges faded); no dark frame around the tracked sound column.
+- No corner-bracket panel decoration, no ? help button, no camera button, no top reset button, no fullscreen button (a start dialog asks "Xem toàn màn hình?" with Có default; it also unlocks sound, which is ON by default).
+- No "Phần tử đỏ" mini-scope graph panel (removed). The red bead is the same size as blue beads and shows its trajectory segment; in its toggle only the icon is red.
+- Slow motion: max ×20 in every mode, ×50 only in Sóng âm. Auto default never beyond those.
+- No heavy grid: paper is light blue, grid barely visible, big cells. Theme = light sea blue (CSS vars keep old names: `--red` is the blue accent).
+- Never break shared classes (`.seg`, `.tg`, `.chip`): after CSS edits screenshot the left panel of 2 modes.
+
+## State (v7, all done)
+- Desktop shell: left column = centred title THÍ NGHIỆM MÔ PHỎNG SÓNG, accordion "SÓNG CƠ" (Sóng ngang – Sóng dọc · Sóng âm · Sóng mặt · Sóng dừng), single button "SÓNG ĐIỆN TỪ", controls card. Column auto-compacts / folds the list when short (ui.js `fitSide`), collapses with a ‹ tab; collapsed → red mode name at the top of the stage. Readout chip collapsible. Play bar: ↻ ▶/❚❚ ⏭(step, paused) 🔊. School name in a small red box bottom-left of the stage.
+- Modes: waves (big beads, "Chỉ phần tử", spring lane amplitude capped so beads never touch), sound (speaker / talker with vertical glottis, ear section, Cỡ hạt), surface, standing (fixed/free end, n = 1–6 resonant only, formation by reflection, 3-wave graph, auto slow ≈ 1,5 Hz on screen), em (3D oblique view, E vertical plane, B depth plane). "Cỡ hạt" slider ×0,6–×1,8 shared. Content centred vertically (equal space above/below).
+- Not tested on a real projector/phone by the manager; the owner tests on a 1920×1080 laptop (Opera).
+
+## Next
+- No open phases. New work: triage `docs/INBOX.md` + the owner's messages, do small fixes directly, write `docs/phases/P01-*.md` for big ones, give the executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
