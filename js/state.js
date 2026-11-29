@@ -38,7 +38,7 @@ export const state = {
   stEnd: 'fixed',   // fixed (hai đầu cố định) | free (một đầu tự do)
   stA: 4,           // cm, biên độ bụng
   stv: 6,           // m/s
-  stInc: true,      // show incident + reflected waves (v6 default on)
+  stShowT: true, stShowR: true, stShowS: true,   // v7: graph curves – incident / reflected / sum
   beadsOnly: false, // Chỉ phần tử (waves + standing)
   beadK: (() => { try { const v = +localStorage.getItem('beadK'); return v >= 0.6 && v <= 1.8 ? Math.round(v * 10) / 10 : 1; } catch (e) { return 1; } })()  // Cỡ hạt ×0,6…×1,8
 };

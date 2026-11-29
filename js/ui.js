@@ -191,6 +191,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
         setOpen(open === g ? null : g);
       }}, icon(list[0].icon, 18), h('span', {class: 'gl', text: label}), h('span', {class: 'gcur'}), icon('chev', 16, 'chev'));
     groups[g] = {btn, lst};
+    if (g === 'em') { btn.classList.add('single'); btn.onclick = () => onMode(list[0].id); return [btn]; }   // one plain button → mode em
     return [btn, lst];
   };
   const setOpen = g => { open = g; for (const k in groups) { groups[k].btn.setAttribute('aria-expanded', String(k === g)); groups[k].lst.dataset.open = String(k === g); } };
@@ -228,6 +229,17 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   bus.on('change', e => { if (e.key === 'muted') syncMute(); if (e.key === 'playing') syncPlay(); syncBinds(); });
   syncMute(); syncPlay();
 
+  // mode name over the stage while the left column is collapsed (desktop CSS shows it only with #app.side-slide)
+  const nameEl = h('div', {id: 'mode-name', 'aria-hidden': 'true'});
+  stage.append(nameEl);
+  let curMode = null;
+  const NAMES = {sound: 'SÓNG ÂM', surface: 'SÓNG MẶT NƯỚC', standing: 'SÓNG DỪNG', em: 'SÓNG ĐIỆN TỪ'};
+  const syncName = () => {
+    if (!curMode) return;
+    nameEl.textContent = curMode.id === 'waves' ? (state.lane === 'rope' ? 'SÓNG NGANG' : state.lane === 'spring' ? 'SÓNG DỌC' : 'SÓNG NGANG – SÓNG DỌC') : (NAMES[curMode.id] || curMode.title.toUpperCase());
+  };
+  bus.on('change', e => { if (e && e.key === 'lane') syncName(); });
+
   return {
     setMode(m) {
       for (const b of tabBtns) b.setAttribute('aria-current', String(b.dataset.id === m.id));
@@ -237,6 +249,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
       if (cur !== m.group) { cur = m.group; setOpen(m.group); }   // the current mode's group opens on load / group change
       groups[m.group].btn.querySelector('.gcur').textContent = m.title;
       for (const k in groups) if (k !== m.group) groups[k].btn.querySelector('.gcur').textContent = '';
+      curMode = m; syncName();
       buildControls(m);
       fitSide();
     }

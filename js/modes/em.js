@@ -98,7 +98,7 @@ function draw(ctx) {
   // faint tinted planes: E-plane (x–E) and B-plane (x–z) for 3D reading
   const xe = Math.min(x0 + front, w - 4);
   if (xe > x0 + 6) {
-    if (state.emE) { ctx.fillStyle = 'rgba(232,89,12,.07)'; ctx.fillRect(x0, y0 - em - 4, xe - x0, 2 * em + 8); }
+    // (E-plane tint removed at the teacher's request)
     if (state.emB) {
       const bx = BX * (bm + 6), by = BY * (bm + 6);
       ctx.fillStyle = 'rgba(28,126,214,.07)'; ctx.beginPath();

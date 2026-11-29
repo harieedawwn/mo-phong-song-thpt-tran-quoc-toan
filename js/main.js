@@ -72,7 +72,12 @@ function resize() {
   zoomTo(zs, zx, zy);
   // play bar: centred on the SCREEN (not on the stage, which sits right of the side column) – this also leaves the corner free for the school name
   const pw = document.getElementById('play-wrap'), sr = stage.getBoundingClientRect();
-  if (pw) pw.style.transform = innerWidth >= 1000 ? 'translateX(' + Math.round(innerWidth / 2 - (sr.left + W / 2)) + 'px)' : '';
+  if (pw) {
+    let dx = innerWidth >= 1000 ? Math.round(innerWidth / 2 - (sr.left + W / 2)) : 0;
+    const sc = document.getElementById('school');   // school box (bottom-left of the stage) must never sit under the play bar → centre on the stage instead
+    if (dx && sc && sc.parentNode === stage && sr.left + W / 2 + dx - 150 < sr.left + 10 + sc.offsetWidth + 8) dx = 0;
+    pw.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+  }
   bus.emit('change', {key: 'layout'});
   dirty = true;
 }

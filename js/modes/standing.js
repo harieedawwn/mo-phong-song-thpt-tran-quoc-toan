@@ -4,7 +4,7 @@
 // v6 formation by reflection (x = distance from the driver, c = λ·f, σ = −1 fixed / +1 free, t since restart):
 //   u = (A/2)·sin(ωt − Kx)·[x ≤ ct] + σ·(A/2)·sin(ωt − K(2ℓ − x))·[2ℓ − x ≤ ct]  →  = −A·cos(ωt)·sin(Kx) once ct ≥ 2ℓ.
 // Only resonant states. Bead count is chosen so every node sits on a bead.
-// Running: string + beads + incident/reflected lanes + axis letters only. Paused: annotate() adds pills, envelope, rulers.
+// Running: string + beads + one incident/reflected/sum graph + axis letters only. Paused: annotate() adds pills, envelope, rulers.
 import {state, set, bus} from '../state.js';
 import {h, chip, toggle, slider, seg, group, lab, slowControl, bind, beadControl} from '../ui.js';
 import {num, slowText} from '../fmt.js';
@@ -28,7 +28,9 @@ let spr = null, rings = null, postG = null, rodG = null;
 const free = () => state.stEnd === 'free';
 const fN = () => free() ? (2 * state.stN - 1) * state.stv / (4 * ELL) : state.stN * state.stv / (2 * ELL);
 const dec = (x, d = 3) => String(+x.toPrecision(d)).replace('.', ',');
-const ORG = '#e8590c', BLU = '#1c7ed6';
+const ORG = '#e8590c', BLU = '#1c7ed6', SUM = '#1f2a37';
+const anyShown = () => state.stShowT || state.stShowR || state.stShowS;
+const shKey = () => (state.stShowT ? 1 : 0) + (state.stShowR ? 2 : 0) + (state.stShowS ? 4 : 0);
 const autoSlow = () => Math.min(1, niceSlow(fN(), 1.5));
 // any change of n / end / v / A restarts the formation; n / end / v also re-apply the auto slow-motion
 bus.on('change', e => {
@@ -40,17 +42,17 @@ bus.on('change', e => {
 
 function layout(w, hh) {
   const phone = w < 600, tiny = hh < 300, short = hh < 420, n = state.stN, fr = free();
-  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.inc = state.stInc; L.bk = state.beadK;
+  L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.sh = shKey(); L.bk = state.beadK;
   const topR = tiny ? 34 : short ? 42 : phone ? 56 : 62, botR = tiny ? 46 : short ? 50 : phone ? 56 : 64;
   const avail = hh - topR - botR;
   const s = clamp(Math.min((avail / 2 + botR - 20) / 165, 0.2 * w / 132), 0.25, 1.0);
   L.s = s; L.xc = Math.round(132 * s + 8); L.xR = w - 40; L.lpx = L.xR - L.xc;
-  // incident / reflected lanes above the string (each band = amax + 14, curve half-height A/2 ≤ amax/2); too short → curves over the string
-  L.lanes = state.stInc;   // always two separate lanes above the string; short stages shrink them (min 14 px)
+  // ONE graph above the string (never over it): half-height amax = the sum's full range; no curve on → string re-centres
+  L.lanes = anyShown();
   if (L.lanes) {
-    L.amax = clamp((avail - 236) / 4, 14, 70); L.lb = L.amax + 14;
-    L.ly1 = Math.round(topR + L.lb / 2); L.ly2 = Math.round(L.ly1 + L.lb);
-    L.cy = Math.round(topR + 2 * L.lb + L.amax + 88);
+    L.amax = clamp((avail - 244) / 4, 14, 70);
+    L.gy = Math.round(topR + 22 + L.amax);
+    L.cy = Math.round(topR + 3 * L.amax + 124);
   } else {
     L.cy = Math.round(topR + avail / 2 - 16);
     L.amax = clamp(avail / 2 - 104, 16, 90);
@@ -94,35 +96,36 @@ function tri(ctx, x, y, dir, color) {               // small arrowhead at a wave
 }
 // incident (→, orange) and reflected (←, blue), drawn only where each wave has already arrived
 function drawInc(ctx) {
-  const {xc, lpx, K, wt, ct, sg, apx, N, dx} = L, half = apx / 2, lanes = L.lanes;
-  const yT = lanes ? L.ly1 : L.cy, yR = lanes ? L.ly2 : L.cy;
+  const {xc, xR, lpx, K, wt, ct, sg, apx, N, dx, gy, amax, cy} = L, half = apx / 2;
+  const sT = state.stShowT, sR = state.stShowR, sS = state.stShowS;
   const xi1 = Math.min(ct, lpx), xr0 = Math.max(0, 2 * lpx - ct);
-  if (lanes) {
-    ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash(DASH); ctx.beginPath();
-    ctx.moveTo(xc, yT); ctx.lineTo(xc + lpx, yT); ctx.moveTo(xc, yR); ctx.lineTo(xc + lpx, yR); ctx.stroke();
-    ctx.setLineDash(NONE); ctx.lineWidth = 2;
-  } else { ctx.setLineDash(DASH); ctx.lineWidth = 1.6; }
-  if (xi1 > 0) {
-    ctx.strokeStyle = ORG; ctx.beginPath();
-    for (let x = 0; ; x += 4) { if (x > xi1) x = xi1; const y = yT - half * Math.sin(wt - K * x); x ? ctx.lineTo(xc + x, y) : ctx.moveTo(xc, y); if (x >= xi1) break; }
-    ctx.stroke();
-  }
-  if (xr0 < lpx) {
-    ctx.strokeStyle = BLU; ctx.beginPath();
-    for (let x = xr0; ; x += 4) { if (x > lpx) x = lpx; const y = yR - sg * half * Math.sin(wt - K * (2 * lpx - x)); x === xr0 ? ctx.moveTo(xc + x, y) : ctx.lineTo(xc + x, y); if (x >= lpx) break; }
-    ctx.stroke();
-  }
+  const xu = xc - 12 * L.s - 12;
+  // own axes: u up, x right, origin under the string's left end (same x scale as the string)
+  arrow(ctx, xu, gy, L.w - 8, gy, {color: AX, width: 1.2, size: 6});
+  text(ctx, 'x', L.w - 13, gy - 11, {size: 12.5, weight: 700, color: C.ink});
+  arrow(ctx, xu, gy + amax + 6, xu, gy - amax - 6, {color: AX, width: 1.2, size: 6, both: true});
+  text(ctx, 'u', xu - 9, gy - amax - 4, {size: 12.5, weight: 700, color: C.ink});
+  text(ctx, 'O', xu - 9, gy + 11, {size: 12.5, weight: 700, color: C.ink});
   ctx.setLineDash(NONE);
-  if (lanes) {   // small beads every 2nd bead x
-    ctx.fillStyle = ORG; ctx.beginPath();
-    for (let i = 0; i < N; i += 2) { const x = i * dx; if (x > xi1) break; const y = yT - half * Math.sin(wt - K * x); ctx.moveTo(xc + x + 2.8, y); ctx.arc(xc + x, y, 2.8, 0, TAU); }
+  const curve = (color, lw, x0, x1, f) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    for (let x = x0; ; x += 4) { if (x > x1) x = x1; const y = gy - f(x); x === x0 ? ctx.moveTo(xc + x, y) : ctx.lineTo(xc + x, y); if (x >= x1) break; }
+    ctx.stroke();
+  };
+  const fT = x => half * Math.sin(wt - K * x), fR = x => sg * half * Math.sin(wt - K * (2 * lpx - x));
+  if (sT && xi1 > 0) curve(ORG, 2, 0, xi1, fT);
+  if (sR && xr0 < lpx) curve(BLU, 2, xr0, lpx, fR);
+  if (sS) curve(SUM, 2.5, 0, lpx, uAt);
+  const dots = (color, x0, x1, f) => {
+    ctx.fillStyle = color; ctx.beginPath();
+    for (let i = 0; i < N; i += 2) { const x = i * dx; if (x < x0 || x > x1) continue; const y = gy - f(x); ctx.moveTo(xc + x + 2.8, y); ctx.arc(xc + x, y, 2.8, 0, TAU); }
     ctx.fill();
-    ctx.fillStyle = BLU; ctx.beginPath();
-    for (let i = 0; i < N; i += 2) { const x = i * dx; if (x < xr0) continue; const y = yR - sg * half * Math.sin(wt - K * (2 * lpx - x)); ctx.moveTo(xc + x + 2.8, y); ctx.arc(xc + x, y, 2.8, 0, TAU); }
-    ctx.fill();
-  }
-  if (ct < lpx) tri(ctx, xc + ct, yT, 1, ORG);
-  else if (ct < 2 * lpx) tri(ctx, xc + 2 * lpx - ct, yR, -1, BLU);
+  };
+  if (sT) dots(ORG, 0, xi1, fT);
+  if (sR) dots(BLU, xr0, lpx, fR);
+  if (sS) dots(SUM, 0, lpx, uAt);
+  if (sT && ct < lpx) tri(ctx, xc + ct, gy, 1, ORG);
+  else if (sR && ct >= lpx && ct < 2 * lpx) tri(ctx, xc + 2 * lpx - ct, gy, -1, BLU);
 }
 
 function drawEnd(ctx) {
@@ -144,7 +147,7 @@ function drawEnd(ctx) {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.n !== state.stN || L.end !== state.stEnd || L.inc !== state.stInc || L.bk !== state.beadK) layout(L.w, L.h);
+  if (L.n !== state.stN || L.end !== state.stEnd || L.sh !== shKey() || L.bk !== state.beadK) layout(L.w, L.h);
   sync();
   const {xc, dx, N, r, cy, s, amax, apx: A, e, T, lpx} = L, a = anchor();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -169,7 +172,7 @@ function draw(ctx) {
     ctx.strokeStyle = '#7a828c'; ctx.lineWidth = 3.4 * k; ctx.stroke();
     ctx.save(); ctx.translate(0, -k); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = k; ctx.stroke(); ctx.restore();
   }
-  if (state.stInc) drawInc(ctx);
+  if (anyShown()) drawInc(ctx);
   if (!spr) spr = {bead: ball(BALL.bead, r), red: ball(BALL.red, r), org: ball(BALL.orange, r)};
   const tr = state.track, iR = L.iR, iO = L.iO;
   if (tr) { trace(ctx, 'v', xs[iR], cy, Math.abs(S[iR]) * A, 0, r); if (iO >= 0) trace(ctx, 'v', xs[iO], cy, Math.abs(S[iO]) * A, 0, r); }
@@ -212,16 +215,18 @@ function annotate(ctx) {
   // VTCB + dashed envelope ±A·|S(X)|
   ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash(DASH); ctx.beginPath(); ctx.moveTo(xc, cy); ctx.lineTo(xR, cy); ctx.stroke();
   ctx.setLineDash(NONE);
-  // lane pills: left of the lane (beside the driver top) if there is room, else inside the lane at its left end
-  const inc = state.stInc, lanes = inc && L.lanes;
-  if (inc) {
-    const lp = (t, y, c) => {
-      ctx.font = font(fs - 1, 700);
-      const w = textW(ctx, t) + 14, o = oP('#fff', c);
-      o.stroke = c;
-      if (!(xc - 6 - w >= 4 && tag(ctx, t, xc - 6 - w / 2, y, o))) tag(ctx, t, xc + w / 2 + 4, y, o);
-    };
-    if (lanes) { lp('Sóng tới →', L.ly1, ORG); lp('Sóng phản xạ ←', L.ly2, BLU); occ.push([xc, L.ly1 - L.lb / 2, xR, L.ly2 + L.lb / 2 - 4]); }
+  // graph legend (top-left, only the curves shown) + reserve the graph area so pills stay off it
+  const lanes = L.lanes, ty = lanes ? L.gy - L.amax - 14 : 0;
+  if (lanes) {
+    ctx.font = font(fs, 700); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let lx = xc + 2;
+    for (const [on, t, c, w] of [[state.stShowT, 'Sóng tới', ORG, 2], [state.stShowR, 'Sóng phản xạ', BLU, 2], [state.stShowS, 'Sóng tổng hợp', SUM, 2.5]]) {
+      if (!on) continue;
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(lx, ty); ctx.lineTo(lx + 18, ty); ctx.stroke();
+      ctx.fillStyle = c; ctx.fillText(t, lx + 23, ty); lx += 23 + textW(ctx, t) + 14;
+    }
+    occ.push([xc, ty - 10, lx, ty + 10]);
+    occ.push([xc, L.gy - L.amax, xR, L.gy + L.amax + 6]);
   }
   if (!L.steady) {   // still forming: no nút / bụng / λ/2 yet
     tag(ctx, 'Đang hình thành sóng dừng', xc + lpx / 2, cy + A + r + 28, {size: fs, fill: '#fff', stroke: C.ink2, color: C.ink});
@@ -282,18 +287,36 @@ function annotate(ctx) {
     const x = xs[i], y = ys[i] + dir * (r + 2);
     arrow(ctx, x, y, x, y + dir * al, {color: i === L.iR || i === L.iO ? C.track : C.ink2, width: 1.5, size: 5});
   }
-  if (!inc) return;
-  // reflection phase at the right end (between the lanes and the string, else high above it), and the superposition note
+  // velocity arrows (sign of ∂u/∂t) on the graph dots: incident, reflected, sum
+  if (lanes) {
+    const {wt, ct, sg, gy} = L, half = A / 2, xi1 = Math.min(ct, lpx), xr0 = Math.max(0, 2 * lpx - ct), vm = Math.max(half, 1e-6);
+    const va = (color, x0, x1, f, vmax, g) => {
+      ctx.strokeStyle = color; ctx.fillStyle = color;
+      for (let i = 0; i < N; i += 2) {
+        const x = i * dx; if (x < x0 || x > x1) continue;
+        const v = f(x) / vmax; if (Math.abs(v) < 0.06) continue;
+        const len = 8 + 6 * Math.min(1, Math.abs(v)), dir = v > 0 ? -1 : 1, px = xc + x, py = gy - g(x) + dir * 5;
+        arrow(ctx, px, py, px, py + dir * len, {color, width: 1.4, size: 4.5});
+      }
+    };
+    const uf = {T: x => half * Math.sin(wt - K * x), R: x => sg * half * Math.sin(wt - K * (2 * lpx - x))};
+    const dT = x => half * Math.cos(wt - K * x), dR = x => sg * half * Math.cos(wt - K * (2 * lpx - x));
+    const dS = x => (x <= ct ? dT(x) : 0) + (2 * lpx - x <= ct ? dR(x) : 0);
+    if (state.stShowT) va(ORG, 0, xi1, dT, vm, uf.T);
+    if (state.stShowR) va(BLU, xr0, lpx, dR, vm, uf.R);
+    if (state.stShowS) va(SUM, 0, lpx, dS, 2 * vm, uAt);
+  }
+  if (!(state.stShowT || state.stShowR)) return;
+  // reflection phase at the right end (top of the graph row, else between graph and string)
   const right = (t, ys, o) => {
     ctx.font = font(o.size, 700);
     const x = Math.min(xR, L.w - 6 - (textW(ctx, t) + 14) / 2);
     for (const y of ys) if (tag(ctx, t, x, y, o)) return true;
     return false;
   };
-  const yE = lanes ? [L.ly2 + L.lb / 2 + 8, yRa - 26, L.ly1 + L.lb / 2] : [yRa - 26, yRa - 52];
+  const yE = lanes ? [ty, L.gy + L.amax + 14, yRa - 26] : [yRa - 26, yRa - 52];
   const oE = {size: fs - 1, fill: '#fff', stroke: BLU, color: BLU};
   if (!right(fr ? 'Phản xạ ở đầu tự do: cùng pha' : 'Phản xạ ở đầu cố định: ngược pha', yE, oE)) right(fr ? 'Đầu tự do: cùng pha' : 'Đầu cố định: ngược pha', yE, oE);
-  right('Sóng dừng = sóng tới + sóng phản xạ', [yC, yC + 26], {size: fs - 1, fill: '#fff', stroke: C.ink2, color: C.ink});
 }
 
 function controls() {
@@ -316,7 +339,9 @@ function controls() {
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi hai phần tử ở hai bụng kề nhau', 'tred'),
         toggle('beads', 'Chỉ phần tử', () => state.beadsOnly, v => set('beadsOnly', v), 'Chỉ vẽ các phần tử và vị trí cân bằng'),
-        toggle('medium', 'Sóng tới – phản xạ', () => state.stInc, v => set('stInc', v), 'Vẽ sóng tới và sóng phản xạ')),
+        toggle('transverse', 'Sóng tới', () => state.stShowT, v => set('stShowT', v), 'Vẽ đồ thị sóng tới'),
+        toggle('freq', 'Sóng phản xạ', () => state.stShowR, v => set('stShowR', v), 'Vẽ đồ thị sóng phản xạ'),
+        toggle('standing', 'Sóng tổng hợp', () => state.stShowS, v => set('stShowS', v), 'Vẽ đồ thị sóng tổng hợp')),
       ...beadControl())
   ];
 }
