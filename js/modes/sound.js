@@ -692,7 +692,7 @@ function controls() {
       lab('vol', 'Độ to', dbVal), dbSlider,
       lab('medium', 'Môi trường'),
       h('div', {class: 'chips g2'}, ...Object.keys(MEDIUM).map(k => chip(MEDIUM[k], () => state.medium === k, () => set('medium', k)))),
-      ...slowControl()),
+      ...slowControl(50)),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')),
