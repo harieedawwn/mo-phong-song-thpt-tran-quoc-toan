@@ -29,6 +29,16 @@ Files: `js/modes/sound.js` (grep `bezel|lens|disc|EAR_|frame|track|roundRect|lay
 - [x] Verify + final: `shot.mjs after2 "mode=sound" --paused`, `after2t "mode=sound&src=talker"`, `after2d "mode=standing&stview=over" --paused` (add the hash param), `after2w "mode=waves" --all` exit 0. Open after2-desk, after2-desk-paused, after2t-desk, after2d-desk-paused, after2w-desk720, after2w-phone. `--perf` ≥ 50. Full deploy check (5 retries).
 - Log: xem mục Log
 
+## Phase 3 – Phần tử đỏ cùng cỡ + vết quỹ đạo, thanh "Cỡ hạt", sóng dừng chỉ tách riêng  `[ ]`  · Sonnet 5.5 (Medium)
+Files: `js/modes/{waves,standing,sound,surface}.js` (grep `BALL.red|r + 2|r + 1.8|spr =|L.r =|stView|lanes|layout`), `js/state.js`, `js/ui.js` (grep `toggle|tg|slider|range`), `css/style.css` (grep `\.tg`).
+- [ ] Red bead = exactly the same radius as the blue beads in all 4 modes (drop the +2 / +1.8). Same for the orange bead in standing.
+- [ ] Trajectory ("vết quỹ đạo") while Phần tử đỏ is on, running or paused, no text: a thin red line (2 px, rgba(224,49,49,.55), round caps) along the red particle's own path, with a 1 px tick at each end and a hollow red ring (r·0,45) at its VTCB; drawn under the beads. Rope / standing = vertical segment ±(its own amplitude: A, or A·|S(X)| in standing, also for the orange bead in orange); spring / sound = horizontal segment ±A; surface = its real orbit (ellipse/circle of that particle). Geometry computed in layout(), not per frame.
+- [ ] Slider **Cỡ hạt** (×0,6 … ×1,8, step 0,1, default ×1, shared state `beadK`, saved in localStorage with try/catch) at the bottom of the Hiển thị group of waves, standing, sound, surface. It multiplies the bead radius (r·beadK); sprites + VTCB ring layer rebuilt on change (no per-frame allocation). Waves spring-lane cap uses the new r (beads must still never touch: the cap formula of SPEC §3.1 v5).
+- [ ] Toggle button "Phần tử đỏ": only its ICON is red (#e03131, on and off); label and border keep the normal toggle style.
+- [ ] Standing: remove the "Chồng lên" view and the Tách riêng | Chồng lên seg, state `stView`, the hash param and its paused pills. "Sóng tới – phản xạ" on = the two separate lanes ABOVE the string, always (no overlay fallback: on short stages shrink the lane height down to 14 px instead). Paused pills on the lanes stay short; no pill may overlap another (tag() rule).
+- [ ] Verify: `shot.mjs after3 "mode=standing" --paused`, `after3w "mode=waves" --paused`, `after3s "mode=sound"`, `after3m "mode=surface"`, all `--all`-free, exit 0; plus one desk shot with beadK 1,6 (`window.__app` or `&bead=1.6`). Open the 4 desk shots + the beadK shot. `--perf` ≥ 50. Light deploy check.
+- Log:
+
 ## Log
 <!-- one line per session: date · phase · what · numbers checked · hash -->
 2026-11-29 · Phase 2 · tai mờ viền, bỏ khung cột, sóng dừng Tách riêng/Chồng lên; căn giữa: sound/em đã gần giữa, waves/surface đã lấp đầy (giữ nguyên); test desk+phone (không --all theo yêu cầu), perf 57–60 fps
