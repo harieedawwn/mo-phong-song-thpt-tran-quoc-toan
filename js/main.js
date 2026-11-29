@@ -70,9 +70,9 @@ function resize() {
   grid = makeGrid(W, H, dpr);
   mode.layout(W, H);
   zoomTo(zs, zx, zy);
-  // school name (desktop, bottom-right): lift it above the play bar when the centred bar (paused: 4 buttons ≈ 290 px) would touch it
-  const sc = document.getElementById('school');
-  if (sc && sc.parentNode === stage) stage.classList.toggle('school-up', W / 2 - 152 < sc.offsetWidth + 16);
+  // play bar: centred on the SCREEN (not on the stage, which sits right of the side column) – this also leaves the corner free for the school name
+  const pw = document.getElementById('play-wrap'), sr = stage.getBoundingClientRect();
+  if (pw) pw.style.transform = innerWidth >= 1000 ? 'translateX(' + Math.round(innerWidth / 2 - (sr.left + W / 2)) + 'px)' : '';
   bus.emit('change', {key: 'layout'});
   dirty = true;
 }
