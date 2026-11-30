@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-11-30 05:13Z
 Needs: –
 Touches: index.html, css/style.css, js/ui.js, js/main.js (loc / pointer mapping, resize), js/modes/em.js (only to move its top-right legend clear of the new button)
 Model: Sonnet 5.5 · high — precise spec, but phones, rotation, pointer mapping and in-app browsers are edge-case heavy and need careful self-checking
