@@ -281,7 +281,8 @@ function annotate(ctx) {
   if (lx > 12) arrow(ctx, ax0 - SX * 18, py - SY * 18, ax0 + SX * 18, py + SY * 18, {width: 2, size: 8, color: C.ink2});
   text(ctx, phone ? 'c = 3·10⁸ m/s (tốc độ ánh sáng)' : 'Phương truyền sóng: c = 3·10⁸ m/s (tốc độ ánh sáng)', ax0 + 26, py, {size: fs, weight: 700, align: 'left', color: C.ink2});
   // legend
-  const lgx = phone ? 10 : w - 12, al = phone ? 'left' : 'right', ly = phone ? L.top - 28 : 16;
+  const lgx = phone ? 10 : w - 56,   // right edge stops left of the fullscreen button
+     al = phone ? 'left' : 'right', ly = phone ? L.top - 28 : 16;
   text(ctx, 'E ⟂ B ⟂ c → sóng ngang', lgx, ly, {size: fs + 1, weight: 800, align: al});
   if (!L.short) text(ctx, 'Truyền được trong chân không', lgx, ly + 17, {size: fs, weight: 600, align: al, color: C.muted});
 

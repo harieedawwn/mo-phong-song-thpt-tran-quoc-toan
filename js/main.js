@@ -1,6 +1,6 @@
 // Boot, render loop, canvas sizing, mode routing. Exposes window.__app for the checker.
 import {state, bus, set} from './state.js';
-import {mountShell, toggleFull, uiStore} from './ui.js';
+import {mountShell, toggleFull, uiStore, view} from './ui.js';
 import {makeGrid} from './draw/grid.js';
 import {setBallDpr} from './draw/ball.js';
 import {fx, C, font, textW, roundRect} from './draw/ink.js';
@@ -63,8 +63,8 @@ function setMode(id) {
 }
 
 function resize() {
-  const phone = innerWidth < 1000;
-  const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+  const phone = view.phone || innerWidth < 1000;
+  const dpr = Math.min(window.devicePixelRatio || 1, phone ? (view.rot ? 1.25 : 1.5) : 2);
   W = stage.clientWidth; H = stage.clientHeight;
   if (!W || !H) return;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -76,7 +76,7 @@ function resize() {
   // play bar: centred on the SCREEN (not on the stage, which sits right of the side column) – this also leaves the corner free for the school name
   const pw = document.getElementById('play-wrap'), sr = stage.getBoundingClientRect();
   if (pw) {
-    let dx = innerWidth >= 1000 ? Math.round(innerWidth / 2 - (sr.left + W / 2)) : 0;
+    let dx = innerWidth >= 1000 && !view.phone ? Math.round(innerWidth / 2 - (sr.left + W / 2)) : 0;
     const sc = document.getElementById('school');   // school box (bottom-left of the stage) must never sit under the play bar → centre on the stage instead
     if (dx && sc && sc.parentNode === stage && sr.left + W / 2 + dx - 150 < sr.left + 10 + sc.offsetWidth + 8) dx = 0;
     pw.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
@@ -140,7 +140,7 @@ function measure() {
   if (A[1] < A[0]) { A[0] = D[0]; A[1] = D[1]; }
   const pw = document.getElementById('play-wrap');
   let pbTop = H;
-  if (pw) { const r = pw.getBoundingClientRect(), sr = stage.getBoundingClientRect(); if (r.height && r.top - sr.top < H - 8) pbTop = r.top - sr.top; }
+  if (pw && pw.offsetHeight) { const t = pw.offsetTop + stage.clientTop; if (t < H - 8) pbTop = t; }
   const lo = 12, hi = pbTop - 12, at = A[0] / s, ab = (A[1] + 1) / s;
   if (ab - at > hi - lo) return;
   let o = Math.round((lo + hi) / 2 - (D[0] / s + (D[1] + 1) / s) / 2);
@@ -188,7 +188,15 @@ function zoomAt(z, px, py) {                       // keep the stage point under
   const k = Math.min(4, Math.max(1, z)) / zs;
   zoomTo(zs * k, px - (px - zx) * k, py - (py - zy) * k);
 }
-const loc = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)]; };
+// pointer → canvas px. While the app is rotated 90° (html.rot) invert the CSS rotation: app u = clientY - top, v = right - clientX.
+const appEl = document.getElementById('app');
+const loc = e => {
+  if (view.rot) {
+    const a = appEl.getBoundingClientRect();
+    return [e.clientY - a.top - stage.offsetLeft - stage.clientLeft, a.right - e.clientX - stage.offsetTop - stage.clientTop];
+  }
+  const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)];
+};
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   const [x, y] = loc(e); zoomAt(zs * Math.exp(-e.deltaY * 0.0015), x, y);

@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-11-30 05:13Z
+Status: DONE
 Needs: –
 Touches: index.html, css/style.css, js/ui.js, js/main.js (loc / pointer mapping, resize), js/modes/em.js (only to move its top-right legend clear of the new button)
 Model: Sonnet 5.5 · high — precise spec, but phones, rotation, pointer mapping and in-app browsers are edge-case heavy and need careful self-checking
@@ -28,3 +28,8 @@ Teacher's requests: (1) on phones force landscape so it looks like the laptop ve
 - [ ] `node tools/shot.mjs p --perf` ≥ 50 fps; all checker runs exit 0.
 
 ## Log
+- Điện thoại (chạm, cạnh ngắn < 600 px) luôn dùng bố cục ngang gọn (`html.phone`, CSS cũ "dọc" đã xoá); cầm dọc thì cả `#app` xoay 90° bằng CSS (`html.rot`, `--vw/--vh` do `applyView()` trong ui.js đặt). Cột trái trên điện thoại vẫn dùng popover "Sóng / Hiển thị" cho bảng điều khiển (không đủ cao 375 px để xếp hết trong cột).
+- `loc()` trong main.js đảo phép xoay; thanh trượt gốc của Chromium không kéo được khi bị xoay → ui.js tự điều khiển giá trị bằng pointer events (cùng phần tử, cùng giao diện). Đã đo: chạm góc canvas, kéo xoay EM, kéo thanh trượt đều đúng chỗ/chiều.
+- Chạm lần đầu trên điện thoại → fullscreen + `orientation.lock('landscape')`; nút toàn màn hình `#btn-full` (góc phải trên sân khấu); hộp thoại giữ nguyên, phím F giữ nguyên. Nút zoom 1:1 dời sang trái nút mới; chú thích EM và chú giải sóng dừng tránh nút.
+- Gotcha: code sau `return` trong `mountShell` (listener resize → `fitSide`) trước đây không bao giờ chạy; nay đã chạy. Khi xoay, dpr giới hạn 1.25 (1.5 làm Sóng mặt tụt còn ~45 fps ở checker). Checker: `--vp=WxH`, `--all` thêm 667×375, 800×360, 932×430; kiểm tra tên trường dùng `offsetHeight` (bbox bị xoay).
+- Chưa thử trên máy thật (iPhone Safari / Zalo không có Fullscreen API → chỉ xoay CSS, nút ẩn).

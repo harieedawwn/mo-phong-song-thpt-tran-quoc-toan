@@ -10,7 +10,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 ## Owner: likes / dislikes
 - Wants: compact, clean, "xịn" UI focused on the simulation; everything visible without scrolling or Ctrl+/-; fixes done fast; short Vietnamese answers; physics exactly as SGK KNTT.
 - Cost-sensitive: hates Opus/high everywhere, hates quality drops too. Small fixes → the manager does them directly in the repo (no phase). Phases only for multi-file work.
-- Laptop UI is the priority; phone layout is accepted as is (only colour changes there unless asked).
+- Laptop UI is the priority. Phones (v8, P02): always the compact landscape shell; held upright the whole app is rotated 90° by CSS (`html.phone` / `html.rot`, set in ui.js `applyView`); first tap → fullscreen + landscape lock.
 - Was annoyed by: things "done" but broken (shared CSS removed → every panel's `.seg` broke), "phase done" when work sat on a `claude/*` branch, slow-motion ranges in the thousands, clutter of overlapping dashed lines.
 
 ## Avoid (all said by the owner/teacher)
@@ -18,7 +18,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Standing graph order: incident first, reflected when it starts, the sum ONLY where both exist (never before the reflected wave).
 - No overlaying incident/reflected waves ON the string (judged "sai và loạn"). Standing: one separate graph ABOVE the string with Sóng tới / Sóng phản xạ / Sóng tổng hợp, each toggleable; velocity arrows on the dots only when paused.
 - No listener head, no round magnifier/bezel around the ear (ear section shown plain, edges faded); no dark frame around the tracked sound column.
-- No corner-bracket panel decoration, no ? help button, no camera button, no top reset button, no fullscreen button (a start dialog asks "Xem toàn màn hình?" with Có default; it also unlocks sound, which is ON by default).
+- No corner-bracket panel decoration, no ? help button, no camera button, no top reset button, no top-bar fullscreen button except the small round one in the stage's top-right corner (a start dialog also asks "Xem toàn màn hình?" with Có default; it also unlocks sound, which is ON by default).
 - No "Phần tử đỏ" mini-scope graph panel (removed). The red bead is the same size as blue beads and shows its trajectory segment; in its toggle only the icon is red.
 - Slow motion: max ×20 in every mode, ×50 only in Sóng âm. Auto default never beyond those.
 - No grid at all (removed 2026-11-30): plain light paper. Theme = light sea blue (CSS vars keep old names: `--red` is the blue accent).
@@ -32,4 +32,4 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Not tested on a real projector/phone by the manager; the owner tests on a 1920×1080 laptop (Opera).
 
 ## Next
-- P01 done. P02 (phone landscape + fullscreen button) and P03 (sound particles/ear) TODO, can run in parallel. Then: triage `docs/INBOX.md` + the owner's messages, small fixes directly, big ones → next phase file, executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
+- P01, P02 done. P03 (sound particles/ear) TODO, can run in parallel. Then: triage `docs/INBOX.md` + the owner's messages, small fixes directly, big ones → next phase file, executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".

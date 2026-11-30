@@ -9,6 +9,8 @@ export const PATHS = {
   mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  collapse: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   slow: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
   freq: '<path d="M2 12h2l2-6 3 12 3-12 3 12 3-12 2 6h2"/>',
@@ -114,8 +116,44 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode / blocked storage */ } }
 };
 export const uiStore = store;
-const deskMQ = window.matchMedia ? matchMedia('(min-width:1000px) and (min-height:521px)') : {matches: true, addEventListener() {}};
-export const isDesk = () => deskMQ.matches;
+/* Phone view: a touch phone (short screen side < 600 px) always gets the compact landscape shell. Held upright (portrait) the
+   whole app is rotated 90° with CSS (html.rot), so the user simply turns the phone. Short desktop windows get the same shell, unrotated. */
+export const view = {phone: false, rot: false};
+const coarseMQ = window.matchMedia ? matchMedia('(pointer:coarse)') : {matches: false};
+const viewSubs = [];
+export const onView = fn => viewSubs.push(fn);
+export const isDesk = () => !view.phone;
+function applyView() {
+  const w = innerWidth, hh = innerHeight, short = Math.min(w, hh);
+  const phone = short < 600 && (coarseMQ.matches || hh <= 520), rot = phone && coarseMQ.matches && hh > w;
+  const de = document.documentElement;
+  if (phone) { de.style.setProperty('--aw', (rot ? hh : w) + 'px'); de.style.setProperty('--ah', (rot ? w : hh) + 'px'); }
+  if (rot) { de.style.setProperty('--vw', w + 'px'); de.style.setProperty('--vh', hh + 'px'); }
+  if (phone === view.phone && rot === view.rot) return;
+  view.phone = phone; view.rot = rot;
+  de.classList.toggle('phone', phone); de.classList.toggle('rot', rot);
+  for (const f of viewSubs) f();
+}
+applyView();
+// Rotated app: Chromium's native range drag ignores the CSS rotation (taps jump, drags do nothing) → drive the value from pointer events.
+// In the rotated frame the slider's own x axis runs down the screen, so value = (clientY - top) along its rotated bounding box.
+document.addEventListener('pointerdown', e => {
+  const i = e.target;
+  if (!view.rot || !i.matches || !i.matches('.rng input') || i.disabled) return;
+  const set = ev => {
+    const r = i.getBoundingClientRect(), min = +i.min || 0, max = +i.max || 100, st = +i.step || 1, th = 9;
+    const f = Math.min(1, Math.max(0, (ev.clientY - r.top - th) / Math.max(1, r.height - 2 * th)));
+    const v = Math.min(max, Math.max(min, Math.round((min + f * (max - min) - min) / st) * st + min));
+    if (String(v) !== i.value) { i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); }
+  };
+  e.preventDefault();
+  try { i.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+  set(e);
+  const end = () => { i.removeEventListener('pointermove', set); i.removeEventListener('pointerup', end); i.removeEventListener('pointercancel', end); i.dispatchEvent(new Event('change', {bubbles: true})); };
+  i.addEventListener('pointermove', set); i.addEventListener('pointerup', end); i.addEventListener('pointercancel', end);
+}, true);
+addEventListener('resize', applyView);
+addEventListener('orientationchange', applyView);
 
 export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   const $ = id => document.getElementById(id);
@@ -123,9 +161,9 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
 
   // school name: bottom-right of the stage on desktop, under the title in the phone header
   const school = $('school'), top = $('top');
-  const placeSchool = () => { const host = deskMQ.matches ? stage : top; if (school.parentNode !== host) host.append(school); };
+  const placeSchool = () => { const host = !view.phone ? stage : top; if (school.parentNode !== host) host.append(school); };
   placeSchool();
-  if (deskMQ.addEventListener) deskMQ.addEventListener('change', placeSchool);
+  onView(placeSchool);
 
   // side column collapse (desktop): slide out with transform, then drop the grid column once (one stage re-layout)
   const sideTab = $('side-tab'), side = $('side');
@@ -161,7 +199,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
     dlg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       dlg.hidden = true;
-      if (b.dataset.full && canFull) toggleFull(true);
+      if (b.dataset.full && canFull && !view.phone) toggleFull(true);   // phones: the first-tap handler below already did it
       set('muted', false);
     });
   }
@@ -187,7 +225,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
     const lst = h('div', {class: 'glist', id: 'gl-' + g, role: 'group', 'aria-label': label}, ...inGroup(list));
     const btn = h('button', {type: 'button', class: 'gbtn', id: 'gb-' + g, 'data-g': g, 'aria-expanded': 'false', 'aria-controls': 'gl-' + g, 'aria-selected': 'false',
       onclick: () => {
-        if (!deskMQ.matches) { onMode(g === 'mech' ? lastMech : list[0].id); return; }   // phone: group tab selects its mode
+        if (view.phone) { onMode(g === 'mech' ? lastMech : list[0].id); return; }   // phone: group tab selects its mode
         setOpen(open === g ? null : g);
       }}, icon(list[0].icon, 18), h('span', {class: 'gl', text: label}), h('span', {class: 'gcur'}), icon('chev', 16, 'chev'));
     groups[g] = {btn, lst};
@@ -240,6 +278,27 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   };
   bus.on('change', e => { if (e && e.key === 'lane') syncName(); });
 
+  addEventListener('resize', () => { clearTimeout(fitSide.t); fitSide.t = setTimeout(fitSide, 120); });
+  onView(fitSide);
+
+  // fullscreen button (top-right corner of the stage); hidden where the Fullscreen API is missing (iPhone Safari, in-app browsers)
+  const btnFull = $('btn-full');
+  if (canFull) {
+    const syncFull = () => {
+      const on = isFull(), t = on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+      btnFull.title = t; btnFull.setAttribute('aria-label', t); btnFull.setAttribute('aria-pressed', String(on));
+      btnFull.replaceChildren(icon(on ? 'collapse' : 'expand', 20));
+    };
+    btnFull.hidden = false; btnFull.onclick = () => toggleFull();
+    document.addEventListener('fullscreenchange', syncFull); document.addEventListener('webkitfullscreenchange', syncFull);
+    syncFull();
+    // phones: the first tap anywhere (a user gesture) goes fullscreen + landscape lock; the CSS rotation then switches itself off
+    if (view.phone) {
+      const first = () => { removeEventListener('pointerup', first, true); toggleFull(true); };
+      addEventListener('pointerup', first, true);
+    }
+  }
+
   return {
     setMode(m) {
       for (const b of tabBtns) b.setAttribute('aria-current', String(b.dataset.id === m.id));
@@ -260,20 +319,24 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
     const app = $('app'), side = $('side');
     if (!app || !side) return;
     app.classList.remove('tight');
-    if (!deskMQ.matches) return;
+    if (view.phone) return;
     const over = () => side.scrollHeight > side.clientHeight + 1 || grps.scrollHeight > grps.clientHeight + 1;
     if (open !== cur) setOpen(cur);
     if (!over()) return;
     app.classList.add('tight');
     if (over()) setOpen(null);
   }
-  addEventListener('resize', () => { clearTimeout(fitSide.t); fitSide.t = setTimeout(fitSide, 120); });
+}
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function lockLand(p) {       // phones: lock landscape once fullscreen is granted (every error ignored)
+  const lock = () => { try { if (view.phone && screen.orientation && screen.orientation.lock) { const q = screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } } catch (e) { /* unsupported */ } };
+  if (p && p.then) p.then(lock, () => {}); else if (p === undefined) lock();
 }
 export function toggleFull(on) {
   try {
-    const d = document.documentElement, isOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const d = document.documentElement, isOn = isFull();
     if (on === undefined) on = !isOn;
-    if (on && !isOn) { const r = (d.requestFullscreen || d.webkitRequestFullscreen); if (r) { const p = r.call(d); if (p && p.catch) p.catch(() => {}); } }
+    if (on && !isOn) { const r = (d.requestFullscreen || d.webkitRequestFullscreen); if (r) { const p = r.call(d); lockLand(p); } }
     else if (!on && isOn) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   } catch (e) { /* iPhone / in-app browsers: no fullscreen API */ }
 }

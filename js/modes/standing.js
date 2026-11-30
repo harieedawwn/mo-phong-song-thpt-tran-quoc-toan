@@ -221,13 +221,16 @@ function annotate(ctx) {
   const lanes = L.lanes, ty = lanes ? L.gy - L.amax - 14 : 0;
   if (lanes) {
     ctx.font = font(fs, 700); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    let lx = xc + 2;
-    for (const [on, t, c, w] of [[state.stShowT, 'Sóng tới', ORG, 2], [state.stShowR, 'Sóng phản xạ', BLU, 2], [state.stShowS, 'Sóng tổng hợp', SUM, 2.5]]) {
+    const items = [[state.stShowT, 'Sóng tới', ORG, 2], [state.stShowR, 'Sóng phản xạ', BLU, 2], [state.stShowS, 'Sóng tổng hợp', SUM, 2.5]];
+    let tot = 0; for (const [on, t] of items) if (on) tot += 23 + textW(ctx, t) + 14;
+    let lx = Math.max(6, Math.min(xc + 2, L.w - 52 - tot));   // stay clear of the fullscreen button (top-right corner)
+    const lx0 = lx;
+    for (const [on, t, c, w] of items) {
       if (!on) continue;
       ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(lx, ty); ctx.lineTo(lx + 18, ty); ctx.stroke();
       ctx.fillStyle = c; ctx.fillText(t, lx + 23, ty); lx += 23 + textW(ctx, t) + 14;
     }
-    occ.push([xc, ty - 10, lx, ty + 10]);
+    occ.push([Math.min(xc, lx0), ty - 10, lx, ty + 10]);
     occ.push([xc, L.gy - L.amax, xR, L.gy + L.amax + 6]);
   }
   if (!L.steady) {   // still forming: no nút / bụng / λ/2 yet

@@ -4,7 +4,8 @@
 // Usage: node tools/shot.mjs <name> [hash] [--all] [--paused] [--page=<path>]
 //   <name>       file prefix, written to shots/<name>-<viewport>.png (shots/ is gitignored)
 //   [hash]       optional URL hash, e.g. "mode=waves" -> opens .../#mode=waves
-//   --all        also shoot 1280x720, 360x740 and phone landscape 844x390
+//   --all        also shoot 1280x720, 360x740 and phone landscape 844x390, 667x375, 800x360, 932x430
+//   --vp=WxH     shoot only this touch-phone viewport (e.g. 667x375 landscape, 390x844 portrait = app rotated by CSS)
 //   --paused     after the wave has run, press Pause and shoot again as <name>-<viewport>-paused.png (annotations visible)
 //   --page=<p>   open a repo file instead of the app (e.g. --page=art/driver.svg) and shoot it alone at 900x700 on white
 //   --perf       no shots: 390x844 phone, CPU throttled x4, average fps over 5 s for each of the 5 modes (waves, sound, surface, standing, em); exit 1 if any < 50
@@ -72,8 +73,9 @@ if (args.includes('--perf')) {
   process.exit(bad.length ? 1 : 0);
 }
 
-const VPS = pageArg ? [['page', 900, 700, false]] : [['desk', 1366, 768, false], ['phone', 390, 844, true]];
-if (all && !pageArg) VPS.push(['desk720', 1280, 720, false], ['phone360', 360, 740, true], ['phoneLand', 844, 390, true]);
+const vpArg = (args.find(a => a.startsWith('--vp=')) || '').slice(5).match(/^(\d+)x(\d+)$/);
+const VPS = pageArg ? [['page', 900, 700, false]] : vpArg ? [['p' + vpArg[1] + 'x' + vpArg[2], +vpArg[1], +vpArg[2], true]] : [['desk', 1366, 768, false], ['phone', 390, 844, true]];
+if (all && !pageArg && !vpArg) VPS.push(['desk720', 1280, 720, false], ['phone360', 360, 740, true], ['phoneLand', 844, 390, true], ['p667', 667, 375, true], ['p800', 800, 360, true], ['p932', 932, 430, true]);
 fs.mkdirSync('shots', {recursive: true});
 const problems = [];
 for (const [vp, w, h, mobile] of VPS) {
@@ -104,7 +106,7 @@ for (const [vp, w, h, mobile] of VPS) {
     if (de.scrollHeight > innerHeight + 1) out.push('page vertical scroll');
     const s = document.getElementById('school');
     if (s && s.scrollWidth > s.clientWidth + 1) out.push('school name overflows');
-    if (s && s.getClientRects().length && s.getBoundingClientRect().height > parseFloat(getComputedStyle(s).lineHeight || '20') * 1.6 + 12) out.push('school name wraps');
+    if (s && s.getClientRects().length && s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight || '20') * 1.6 + 12) out.push('school name wraps');
     return out;
   });
   if (overflow.length && !(mobile && overflow.every(o => o !== 'page vertical scroll' && o !== 'page horizontal scroll' && !o.startsWith('school'))))
