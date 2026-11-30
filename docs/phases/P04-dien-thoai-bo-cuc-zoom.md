@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-11-30 06:02 UTC
 Needs: P02, P03
 Touches: index.html, css/style.css (phone block), js/ui.js, js/main.js (zoom / pinch / pan / loc), js/modes/*.js (only layout() sizing for short stages)
 Model: Opus 5.5 · medium — phone layout is taste work + touch interaction (pinch, pan, drag-rotate) under CSS rotation; one session so layout and per-mode fitting are tuned together
