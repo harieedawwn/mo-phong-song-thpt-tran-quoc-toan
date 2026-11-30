@@ -23,7 +23,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Slow motion: max ×20 in every mode, ×50 only in Sóng âm. Auto default never beyond those.
 - No grid at all (removed 2026-11-30): plain light paper. Theme = light sea blue (CSS vars keep old names: `--red` is the blue accent).
 - Labels have NO frames/boxes (ink.js pill() draws haloed text only). No readout chip on the stage (main.js SHOW_CHIP=false). Removed notes: "Cùng pha", "Phản xạ ở đầu … ngược pha", "Đầu gắn cần rung ≈ nút", EM "Cùng pha: …". Colours: title red #d62828, "Bụng sóng" red, "Ngược pha" green #2b8a3e. School name: no border, bottom-left corner.
-- EM: axes labelled c / E / B (no x,y,z, no corner triad), E plane = thin plane with red border.
+- EM: axes labelled c / E / B (no x,y,z, no corner triad), E plane = very light red fill, NO border (owner removed it).
 - Never break shared classes (`.seg`, `.tg`, `.chip`): after CSS edits screenshot the left panel of 2 modes.
 
 ## State (v7, all done)

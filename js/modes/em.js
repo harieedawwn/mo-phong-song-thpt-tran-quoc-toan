@@ -132,7 +132,7 @@ function ePlane(ctx, em) {
   const Y = em + 10, xl = -8, xr = L.ax + 12;
   ctx.beginPath();
   proj(xl, -Y, 0); ctx.moveTo(QX, QY); proj(xr, -Y, 0); ctx.lineTo(QX, QY); proj(xr, Y, 0); ctx.lineTo(QX, QY); proj(xl, Y, 0); ctx.lineTo(QX, QY); ctx.closePath();
-  ctx.fillStyle = 'rgba(214,40,40,.035)'; ctx.fill(); ctx.strokeStyle = 'rgba(214,40,40,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = 'rgba(214,40,40,.035)'; ctx.fill();   // owner: no red border
 }
 
 // field vectors from the x axis. field 0 = E (along y), 1 = B (along z); side 1 = u > 0 half-plane, −1 = u < 0.
