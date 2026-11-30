@@ -1,6 +1,6 @@
 // Sóng dọc – Sóng âm: air layers (dot grid) displaced along x by u(x,t); colours from −∂u/∂x (vùng nén / vùng giãn).
 import {state, set, bus} from '../state.js';
-import {h, seg, chip, toggle, slider, group, lab, slowControl, bind, beadControl} from '../ui.js';
+import {h, seg, chip, toggle, slider, group, lab, slowControl, bind} from '../ui.js';
 import {lenParts, freqParts, slowText} from '../fmt.js';
 import {SPEED, MEDIUM, HEARING, clamp, describePitch, niceSlow, makeWave} from '../physics.js';
 import {C, font, pill, text, arrow, ruler, roundRect, textW} from '../draw/ink.js';
@@ -126,6 +126,35 @@ function buildCanal() {
 }
 AN.ready.then(buildCanal);
 let sprC = null, sprCr = 0;
+// One air lattice from the source into the canal (side layout, air): the same rest x-spacing, row y's and radius everywhere.
+// Lattice points over the ear picture (screen x ≥ pinna edge) are drawn by ear.draw, clipped to the canal band; the rest by draw().
+let latOk = false, latK0 = 1e9, latN = 0, LRX = new Float32Array(0), LRY = LRX, LWX = LRX;
+function buildLat() {
+  latOk = false; latK0 = 1e9; latN = 0;
+  const a = AN.data && AN.data.ear; if (!a || !a.canal || !L.fixedR || !L.rows) return;
+  const c = a.canal, last = c[c.length - 1], n = a.drum.normal, tilt = -n[1] / n[0];
+  const s = ear.nrm.s, wk = ES * s, gx = ear.nrm.x + CX * s, gy = ear.nrm.y + EAR_AX * s, rI = L.r / wk, mI = (L.r + 3 + 1.05 * L.dx) / wk;
+  const pinX = ear.nrm.x + 8 * s, cap = (L.cols + 40) * L.rows;
+  if (LRX.length < cap) { LRX = new Float32Array(cap); LRY = new Float32Array(cap); LWX = new Float32Array(cap); }
+  const band = x => {                                                                // canal centre y + half-height at image x (flat before the entrance)
+    if (x <= c[0][0]) return [c[0][1], c[0][2]];
+    let i = 0; while (i < c.length - 2 && x > c[i + 1][0]) i++;
+    const u = clamp((x - c[i][0]) / (c[i + 1][0] - c[i][0]), 0, 1);
+    return [c[i][1] + (c[i + 1][1] - c[i][1]) * u, c[i][2] + (c[i + 1][2] - c[i][2]) * u];
+  };
+  for (let k = 0; ; k++) {
+    const sx = L.airL + (k + 1) * L.dx, xi = LCX + (sx - gx) / wk;
+    if (xi > last[0] + 30 || latN + L.rows > cap) break;
+    if (sx < pinX) continue;
+    if (k < latK0) latK0 = k;
+    for (let j = 0; j < L.rows; j++) {
+      const sy = L.fieldTop + (j + 0.5) * L.dy, yi = LCY + (sy - gy) / wk, [yc, hf] = band(xi);
+      if (Math.abs(yi - yc) > hf - rI * 1.6 || xi > last[0] + tilt * (yi - last[1]) - mI) continue;
+      LRX[latN] = sx - gx; LRY[latN] = sy - gy; LWX[latN] = (k + 1) * L.dx; latN++;
+    }
+  }
+  latOk = latN > 0;
+}
 // edge-faded copy of the baked ear bitmap (built once per bitmap size; alpha = horizontal x vertical edge ramps)
 let fadeSrc = null, fadeC = null;
 function fadedEar(b) {
@@ -141,6 +170,7 @@ function fadedEar(b) {
 }
 const earBase = () => {                                                   // wave x of the canal entrance in the disc = column end + gap + distance to the entrance
   const a = AN.data && AN.data.ear, ex = a && a.canal ? a.canal[0][0] : 329;
+  if (L.fixedR) return ear.nrm.x + ip(ex, 0)[0] * ear.nrm.s - L.airL;       // side layout: the lattice runs on from the column into the canal
   return L.airR - L.airL + GAP + ip(ex, 0)[0] * ear.nrm.s;
 };
 const EAR_DRV = {phase: -1};                                              // reused every frame
@@ -170,7 +200,16 @@ const ear = {
         ctx.save(); ctx.translate(ox + os.pivot[0] * k, oy + os.pivot[1] * k); ctx.rotate(th);
         ctx.drawImage(oc, (os.at[0] - os.pivot[0]) * k, (os.at[1] - os.pivot[1]) * k, os.size[0] * k, os.size[1] * k); ctx.restore();
       }
-      if (canalOk) {                                                                  // canal spheres
+      if (latOk) {                                                                    // lattice continued from the air column (same size, spacing, rows)
+        const rc = Math.round(clamp(L.r * zf, 2, 12) * 2) / 2;
+        if (sprCr !== rc || !sprC) { sprC = [ball(BALL.blue, rc), ball(BALL.orange, rc), ball(BALL.pale, rc)]; sprCr = rc; }
+        const still = !state.playing;
+        for (let i = 0; i < latN; i++) {
+          const wx = LWX[i], u = wave.u(wx);
+          let cls = 0; if (still) { const sv = wave.s(wx); cls = sv > TH ? 1 : sv < -TH ? 2 : 0; }
+          drawBall(ctx, sprC[cls], g.x + (LRX[i] + u) * zf, g.y + LRY[i] * zf);
+        }
+      } else if (canalOk) {                                                           // canal spheres (phone layouts)
         const rc = Math.round(clamp(RI * s * 0.017, 2.3, 7.5) * 2) / 2;
         if (sprCr !== rc || !sprC) { sprC = [ball(BALL.blue, rc), ball(BALL.orange, rc), ball(BALL.pale, rc)]; sprCr = rc; }
         const q = Math.min(1, CQ * canalSp * wk / Math.max(wave.A, 1)) / wk * k;     // image-px displacement u·q/wk, then × k → screen px (zoom-scaled)
@@ -248,7 +287,7 @@ function layout(w, hh) {
   L.layout = !phone ? 'side' : hh >= 420 ? 'stack' : 'bars';   // side: figures left/right of the field · stack: figure above / below (portrait phone) · bars: markers only
   L.compact = L.layout === 'stack' ? false : hh < 440;
   const talker = state.source === 'talker';
-  labelKey = '';
+  labelKey = ''; L.fixedR = false; latOk = false;
   if (state.medium === 'water' && L.layout !== 'bars') layoutSolid(w, hh);
   else if (L.layout === 'stack') {
     L.cols = 26;
@@ -278,11 +317,14 @@ function layout(w, hh) {
     const eTop = L.compact ? 8 : 60, eBot = L.compact ? 70 : 100;                        // room above / below the disc for the label rows and the play button
     const se = Math.max(0.3, Math.min(w * (L.compact ? 0.5 : 0.38) / EAR_W, (hh - eTop - eBot) / (2 * RB) * (L.compact ? 1 : 0.72)));
     const earW = EAR_W * se, earCy = (eTop + hh - eBot) / 2;
-    L.airL = srcW + 12; L.airR = w - earW - GAP - 2; L.airW = L.airR - L.airL;
-    L.cols = clamp(Math.round(L.airW / 9), 24, 40); L.rows = 12; L.dx = L.airW / (L.cols + 1);
+    // the column runs on over the pinna: the canal entrance sits exactly one lattice slot after the last column
+    const wsc = clamp(w / 1366, 0.9, 1.4), eo = ((AN.data && AN.data.ear && AN.data.ear.canal ? AN.data.ear.canal[0][0] : 329) - LCX) * ES * se + CX * se;
+    L.fixedR = true; L.r = 3.6 * wsc;
+    L.airL = srcW + 12; L.airR = w - 2 - earW + eo; L.airW = L.airR - L.airL;
+    L.cols = clamp(Math.floor(L.airW / (8.6 * wsc)), 24, 90); L.rows = 12; L.dx = L.airW / (L.cols + 1);
     L.above = L.tiny ? 16 : L.compact ? 62 : 88; L.below = L.compact ? 6 : 112;
     const avail = hh - top - bottom - L.above - L.below;
-    L.dy = clamp(avail / L.rows, 8, Math.min(26, L.dx * 1.9));
+    L.dy = L.compact ? clamp(avail / L.rows, 8, 11.5 * wsc) : 11.5 * wsc;
     const block = L.above + L.rows * L.dy + L.below;
     L.fieldTop = top + Math.max(0, (hh - top - bottom - block) / 2) + L.above; L.fieldBot = L.fieldTop + L.rows * L.dy;
     const cy = earCy, rowsH = L.compact ? 0 : 56;        // room for 2 label rows above / below a figure
@@ -292,24 +334,24 @@ function layout(w, hh) {
       const m = talk.mouth();
       // the head is tall above the mouth: keep 2 label rows + the heading below the readout chip (≈ 70 px above the hair)
       const s = Math.min(fitS((L.airL - 4) / (m.x + 2), m.y, TALK_H - m.y), L.compact ? 9 : (cy - 136) / m.y), colPx = Math.max(an('talker').mouthH * 3 * s, 40);
-      L.rows = clamp(Math.round(colPx / Math.min(L.dy, L.dx * 1.35)), 4, 10); L.dy = colPx / L.rows;
+      L.rows = clamp(Math.round(colPx / L.dy), 4, 14); L.dy = colPx / L.rows;
       L.fieldTop = cy - colPx / 2; L.fieldBot = cy + colPx / 2;
       talk.s = s; talk.x = L.airL - (m.x + 2) * s; talk.y = cy - m.y * s;
     } else {
       // the air column is exactly as tall as the cone rim: s from the rim height, rows re-fitted to it
       const rimC = spk.rimCy(), s = fitS((srcW - 4) / SPK_W, rimC, SPK_H - rimC), rimPx = spk.rimH() * s;
-      L.rows = clamp(Math.round(rimPx / L.dy), 4, 12); L.dy = rimPx / L.rows;
+      L.rows = clamp(Math.round(rimPx / L.dy), 4, 14); L.dy = rimPx / L.rows;
       L.fieldTop = cy - rimPx / 2; L.fieldBot = cy + rimPx / 2;
       spk.s = s; spk.x = L.airL - spk.rimX() * s; spk.y = cy - rimC * s;
     }
-    ear.nrm = {x: L.airR + GAP, y: cy - EAR_AX * se, s: se};
+    ear.nrm = {x: L.airR - eo, y: cy - EAR_AX * se, s: se};
   }
   zoomPlace(w, hh);
-  L.r = clamp(Math.min(L.dx, L.dy) * 0.3, 3, 4.4) * state.beadK; L.bk = state.beadK;
+  if (!L.fixedR) L.r = clamp(Math.min(L.dx, L.dy) * 0.3, 3, 4.4);          // fixed size (no 'Cỡ hạt' control in this mode)
   L.trackCol = Math.round(L.cols * 0.27);
   restX = new Float32Array(L.cols);
   for (let i = 0; i < L.cols; i++) restX[i] = (i + 1) * L.dx;          // first layer = one dx in front of the cone face (x = 0)
-  rulerN = -1; spr = null;
+  rulerN = -1; spr = null; buildLat();
 }
 
 // Water tank: transducer (left) → column of particles → receiver (right); the faces are at airL / airR.
@@ -361,7 +403,7 @@ function syncWave() {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.srcKey !== state.source || L.medKey !== state.medium || L.bk !== state.beadK) layout(L.w, L.h);
+  if (L.srcKey !== state.source || L.medKey !== state.medium) layout(L.w, L.h);
   syncWave();
   if (zoom && state.medium !== 'air') setZoom(false);
   if (zoomOn()) { buildLabels(ctx); ear.draw(ctx, earDrive()); return; }
@@ -391,7 +433,7 @@ function draw(ctx) {
   if (state.track) trace(ctx, 'h', airL + restX[L.trackCol], fieldTop + (rows - 0.5) * dy, wave.A, 0, r);
   for (let pass = 0; pass < (still ? 3 : 1); pass++) {
     const sp = sprites[pass];
-    for (let i = 0; i < cols; i++) {
+    for (let i = 0, ic = Math.min(cols, latK0); i < ic; i++) {
       if (still) { const s = wave.s(restX[i]), cls = s > TH ? 1 : s < -TH ? 2 : 0; if (cls !== pass) continue; }
       const x = airL + restX[i] + wave.u(restX[i]);
       for (let j = 0; j < rows; j++) {
@@ -695,8 +737,7 @@ function controls() {
       ...slowControl(50)),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
-        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')),
-      ...beadControl())
+        toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')))
   ];
 }
 

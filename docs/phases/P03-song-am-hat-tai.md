@@ -1,4 +1,4 @@
-Status: CLAIMED 05:28 UTC
+Status: DONE
 Needs: –
 Touches: js/modes/sound.js, img/anchors.json (only if the ear canal anchor must change)
 Model: Sonnet 5.5 · medium — clear geometric spec in one mode file; the result is checked on screenshots
@@ -23,3 +23,5 @@ Teacher's requests for Sóng âm (laptop first; P02 handles phones):
 - [ ] `node tools/shot.mjs p --perf` ≥ 50 fps for sound; checker exit 0.
 
 ## Log
+- Bỏ 'Cỡ hạt' khỏi Sóng âm (r cố định 3,6×wsc). Một lưới hạt duy nhất loa→ống tai (buildLat): cùng dx≈8,6 / dy≈11,5 / r; cột khí chạy tiếp qua vành tai, ống tai ở đúng 1 ô sau cột cuối; điểm trên ảnh tai do ear.draw vẽ, cắt theo dải ống tai + chừa biên độ cho màng nhĩ. Điện thoại (stack/bars) và nước giữ đường cũ.
+- Gotcha: earBase() đổi theo L.fixedR; airR = w-2-earW+eo (tai chồng lên cột).
