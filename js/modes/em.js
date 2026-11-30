@@ -51,7 +51,7 @@ function layout(w, hh) {
   L.short = !phone && hh < 470;
   L.bh = phone ? 26 : L.short ? 24 : 36;      // bar height
   L.nameH = phone ? 22 : L.short ? 18 : 24;
-  L.pb = phone ? 58 : L.short ? 52 : 62;      // room for the Phát / Tạm dừng buttons
+  L.pb = phone ? 58 : hh < 420 ? 18 : L.short ? 52 : 62;      // room for the Phát / Tạm dừng buttons (phone shell hh < 420: they sit right of the stage, only the school name is below)
   L.botH = 16 + 6 + L.bh + 4 + L.nameH + 6 + L.pb;
   L.micro = hh < 300;
   if (L.micro) { L.botH = 0; L.top = 40; } else L.top = phone ? 86 : L.short ? 44 : 64;
@@ -63,7 +63,7 @@ function layout(w, hh) {
   L.at = L.micro ? 30 : phone ? L.top - 8 : L.short ? 36 : 40;
   L.ab = L.micro ? hh - 8 : L.py - 14;
   L.al = L.mx + (phone ? 2 : 8); L.ar = w - L.mx - 2;
-  L.emax = clamp((L.ab - L.at - (L.micro ? 30 : 110)) / 2, 18, phone ? 100 : 130);
+  L.emax = clamp((L.ab - L.at - (L.micro ? 30 : hh < 420 ? 64 : 110)) / 2, 18, phone ? 100 : 130);
   L.lx = (L.ar - L.al) * 0.9;                  // x axis length (world)
   L.ax = L.lx * 0.86;                          // the wave runs up to here: the axis tip sticks out well beyond it
   cam.cx = L.lx / 2; cam.F = 3.5 * L.lx; cam.fy = NaN;

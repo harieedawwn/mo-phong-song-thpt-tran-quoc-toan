@@ -140,7 +140,7 @@ function measure() {
   if (A[1] < A[0]) { A[0] = D[0]; A[1] = D[1]; }
   const pw = document.getElementById('play-wrap');
   let pbTop = H;
-  if (pw && pw.offsetHeight) { const t = pw.offsetTop + stage.clientTop; if (t < H - 8) pbTop = t; }
+  if (pw && pw.parentNode === stage && pw.offsetHeight) { const t = pw.offsetTop + stage.clientTop; if (t < H - 8) pbTop = t; }
   const lo = 12, hi = pbTop - 12, at = A[0] / s, ab = (A[1] + 1) / s;
   if (ab - at > hi - lo) return;
   let o = Math.round((lo + hi) / 2 - (D[0] / s + (D[1] + 1) / s) / 2);
@@ -180,7 +180,8 @@ bus.on('change', e => {
 });
 // ---- zoom (wheel / pinch 1–4×, drag pans, double-click or "1:1" resets). Mode code never sees the transform: hits use the inverse.
 function zoomTo(z, x, y) {
-  zs = Math.min(4, Math.max(1, z)); zx = zs === 1 ? 0 : Math.min(0, Math.max(W * (1 - zs), x)); zy = zs === 1 ? 0 : Math.min(0, Math.max(H * (1 - zs), y));
+  zs = Math.min(4, Math.max(1, z)); if (zs < 1.04 && !ptrs.size) zs = 1;   // a tiny accidental pinch snaps back (no stray 1:1 button)
+  zx = zs === 1 ? 0 : Math.min(0, Math.max(W * (1 - zs), x)); zy = zs === 1 ? 0 : Math.min(0, Math.max(H * (1 - zs), y));
   if (zbtn) zbtn.hidden = zs === 1;
   dirty = true;
 }
@@ -204,14 +205,14 @@ canvas.addEventListener('wheel', e => {
 canvas.addEventListener('dblclick', () => { zoomTo(1, 0, 0); if (mode.dbl) { mode.dbl(); dirty = true; } });
 if (zbtn) zbtn.addEventListener('click', () => zoomTo(1, 0, 0));
 const ptrs = new Map();            // active pointers (css px) for pinch
-let drag = null, pinch0 = 0, moved = false, lastTap = 0, rotating = false;
+let drag = null, pinch0 = 0, pmx = 0, pmy = 0, moved = false, lastTap = 0, rotating = false;
 // optional mode.drag(dx, dy): a one-pointer drag at zoom 1 turns the mode's camera instead of panning (mode.canDrag(x, y) may veto by start point)
 const stageXY = (x, y) => [(x - zx) / zs, (y - zy) / zs - oy];
 canvas.addEventListener('pointerdown', e => {
   if (e.button && e.button !== 0) return;
   ptrs.set(e.pointerId, loc(e)); moved = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; moved = true; }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pmx = (a[0] + b[0]) / 2; pmy = (a[1] + b[1]) / 2; drag = null; moved = true; }
   else drag = {x: ptrs.get(e.pointerId)[0], y: ptrs.get(e.pointerId)[1]};
   rotating = false;
 });
@@ -220,8 +221,9 @@ canvas.addEventListener('pointermove', e => {
   const p = loc(e), old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, p);
   if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (pinch0 > 0) zoomAt(zs * d / pinch0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-    pinch0 = d; return;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (pinch0 > 0) { zoomAt(zs * d / pinch0, pmx, pmy); zoomTo(zs, zx + mx - pmx, zy + my - pmy); }   // scale about the old midpoint, then follow its move
+    pinch0 = d; pmx = mx; pmy = my; return;
   }
   if (drag && !moved && Math.hypot(p[0] - drag.x, p[1] - drag.y) > 5) {
     moved = true;
@@ -243,6 +245,7 @@ const up = e => {
   }
   if (rotating && !ptrs.size) { rotating = false; canvas.style.cursor = 'grab'; }
   if (ptrs.size < 2) pinch0 = 0;
+  if (!ptrs.size && zs < 1.04 && zs !== 1) zoomTo(1, 0, 0);
   if (!ptrs.size) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -264,7 +267,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { di
 if (calm) state.playing = false;
 fx.a = state.playing ? 0 : 1;
 chipTab.hidden = !SHOW_CHIP || state.playing;
-window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), play, pause, restart, setMode, get mode() { return mode.id; }, state};
+window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), get z() { return [zs, zx, zy]; }, loc: (x, y) => loc({clientX: x, clientY: y}), play, pause, restart, setMode, get mode() { return mode.id; }, state};
 if (/src=talker/.test(location.hash)) state.source = 'talker';   // checker / teacher link: #mode=sound&src=talker
 { const mm = /med=(air|water)/.exec(location.hash); if (mm) state.medium = mm[1]; }   // checker / teacher link: #mode=sound&med=water
 if (/end=free/.test(location.hash)) state.stEnd = 'free';          // #mode=standing&end=free

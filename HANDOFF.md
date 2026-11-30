@@ -29,6 +29,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 ## State (v7, all done)
 - Desktop shell: left column = centred title THÍ NGHIỆM MÔ PHỎNG SÓNG, accordion "SÓNG CƠ" (Sóng ngang – Sóng dọc · Sóng âm · Sóng mặt · Sóng dừng), single button "SÓNG ĐIỆN TỪ", controls card. Column auto-compacts / folds the list when short (ui.js `fitSide`), collapses with a ‹ tab; collapsed → red mode name at the top of the stage. Readout chip collapsible. Play bar: ↻ ▶/❚❚ ⏭(step, paused) 🔊. School name in a small red box bottom-left of the stage.
 - Modes: waves (big beads, "Chỉ phần tử", spring lane amplitude capped so beads never touch), sound (speaker / talker with vertical glottis, ear section, Cỡ hạt), surface, standing (fixed/free end, n = 1–6 resonant only, formation by reflection, 3-wave graph, auto slow ≈ 1,5 Hz on screen), em (rotatable 3D camera: drag / presets Nghiêng · Chính diện · Từ trên, double-click resets; thick axes O x y z; `#cam=yaw,pitch`). "Cỡ hạt" slider ×0,6–×1,8 shared. Content centred vertically (equal space above/below).
+- Phone shell (P04, `html.phone`, landscape or CSS-rotated portrait): left rail (Tùy chỉnh + 5 modes) · full stage · right column (⛶, 1:1, ↻ ▶ ⏭ 🔊). Controls in a drawer over the stage (ui.js `placePhone` moves #ctrl/#play-wrap/#btn-full/#btn-zoom). Pinch zoom follows the finger midpoint, snaps back < 1,04×.
 - Not tested on a real projector/phone by the manager; the owner tests on a 1920×1080 laptop (Opera).
 
 ## Next

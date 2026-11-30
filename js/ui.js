@@ -27,6 +27,8 @@ export const PATHS = {
   note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   standing: '<path d="M2 12c3-6 7-6 10 0s7 6 10 0"/><path d="M2 12c3 6 7 6 10 0s7-6 10 0" stroke-dasharray="2 2.5"/>',
   beads: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   source: '<rect x="3" y="6" width="6" height="12" rx="1"/><path d="M9 9l6-5v16l-6-5"/>'
 };
 export function icon(name, size = 20, cls = '') {
@@ -152,6 +154,27 @@ document.addEventListener('pointerdown', e => {
   const end = () => { i.removeEventListener('pointermove', set); i.removeEventListener('pointerup', end); i.removeEventListener('pointercancel', end); i.dispatchEvent(new Event('change', {bubbles: true})); };
   i.addEventListener('pointermove', set); i.addEventListener('pointerup', end); i.addEventListener('pointercancel', end);
 }, true);
+// Rotated app: native touch scrolling of the controls drawer does not follow the CSS rotation either → scroll it by hand.
+// App y runs along screen −x, so a finger moving right on screen scrolls the drawer's content up (scrollTop grows).
+document.addEventListener('pointerdown', e => {
+  if (!view.rot || e.pointerType === 'mouse') return;
+  const c = e.target.closest && e.target.closest('#ctrl');
+  if (!c || e.target.closest('.rng')) return;
+  const x0 = e.clientX, s0 = c.scrollTop;
+  let moved = false;
+  const mv = ev => {
+    const d = ev.clientX - x0;
+    if (!moved && Math.abs(d) < 6) return;
+    moved = true; c.scrollTop = s0 + d;
+  };
+  const end = () => {
+    removeEventListener('pointermove', mv, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true);
+    if (!moved) return;
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };   // a scroll is not a tap: swallow the click that may follow it
+    addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60);
+  };
+  addEventListener('pointermove', mv, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+}, true);
 addEventListener('resize', applyView);
 addEventListener('orientationchange', applyView);
 
@@ -159,11 +182,8 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   const $ = id => document.getElementById(id);
   const app = $('app'), stage = $('stage');
 
-  // school name: bottom-right of the stage on desktop, under the title in the phone header
-  const school = $('school'), top = $('top');
-  const placeSchool = () => { const host = !view.phone ? stage : top; if (school.parentNode !== host) host.append(school); };
-  placeSchool();
-  onView(placeSchool);
+  // school name: always bottom-left of the stage (phone: smaller, CSS)
+  stage.append($('school'));
 
   // side column collapse (desktop): slide out with transform, then drop the grid column once (one stage re-layout)
   const sideTab = $('side-tab'), side = $('side');
@@ -237,6 +257,30 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
 
   // controls + phone bottom-sheet tabs + phone bottom-sheet tabs
   const ctrl = $('ctrl'), grps = $('grps'), dock = $('dock');
+
+  /* Phone shell (html.phone): slim mode rail on the left (Tùy chỉnh + 5 modes), controls in a drawer over the stage,
+     play controls in a column right of the stage. The same nodes move back into the desktop shell when the view changes. */
+  const RAIL = {waves: 'Ngang – Dọc', sound: 'Sóng âm', surface: 'Sóng mặt', standing: 'Sóng dừng', em: 'Điện từ'};
+  const closeDrawer = () => setDrawer(false);
+  const setDrawer = on => { app.classList.toggle('drawer', on); btnTune.setAttribute('aria-expanded', String(on)); };
+  const btnTune = h('button', {type: 'button', class: 'rb tune', 'aria-expanded': 'false', 'aria-controls': 'ctrl', onclick: () => setDrawer(!app.classList.contains('drawer'))},
+    icon('sliders', 22), h('span', {text: 'Tùy chỉnh'}));
+  const railBtns = modes.map(m => h('button', {type: 'button', class: 'rb', 'data-id': m.id, 'aria-current': 'false', onclick: () => onMode(m.id)},
+    icon(m.icon, 22), h('span', {text: RAIL[m.id] || m.short})));
+  const rail = h('nav', {id: 'rail', 'aria-label': 'Chọn loại sóng'}, btnTune, h('i', {class: 'rsep'}), ...railBtns);
+  const rcol = h('div', {id: 'rcol'});
+  const drHead = h('div', {class: 'dr-head'}, h('b', {text: 'THÍ NGHIỆM MÔ PHỎNG SÓNG'}),
+    h('button', {type: 'button', class: 'dr-x', 'aria-label': 'Đóng', title: 'Đóng', onclick: closeDrawer}, icon('close', 18)));
+  const scrim = h('div', {id: 'scrim', onclick: closeDrawer});
+  ctrl.prepend(drHead);
+  app.append(rail, rcol);
+  const placePhone = () => {
+    const pw = $('play-wrap'), full = $('btn-full'), zb = $('btn-zoom');
+    if (view.phone) { rcol.append(full, zb, pw); stage.append(scrim, ctrl); }
+    else { stage.append(full, pw, zb); side.insertBefore(ctrl, sideTab); scrim.remove(); setDrawer(false); }
+  };
+  placePhone();
+  onView(placePhone);
   const DOCK = {wave: ['freq', 'Sóng'], show: ['eye', 'Hiển thị']};
   function buildControls(m) {
     clearBinds();
@@ -302,6 +346,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   return {
     setMode(m) {
       for (const b of tabBtns) b.setAttribute('aria-current', String(b.dataset.id === m.id));
+      for (const b of railBtns) b.setAttribute('aria-current', String(b.dataset.id === m.id));
       if (m.group === 'mech') lastMech = m.id;
       tabs.dataset.g = m.group;
       for (const k in groups) groups[k].btn.setAttribute('aria-selected', String(k === m.group));

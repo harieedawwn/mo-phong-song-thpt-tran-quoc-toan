@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-11-30 06:02 UTC
+Status: DONE
 Needs: P02, P03
 Touches: index.html, css/style.css (phone block), js/ui.js, js/main.js (zoom / pinch / pan / loc), js/modes/*.js (only layout() sizing for short stages)
 Model: Opus 5.5 · medium — phone layout is taste work + touch interaction (pinch, pan, drag-rotate) under CSS rotation; one session so layout and per-mode fitting are tuned together
@@ -26,10 +26,17 @@ His verdict: "1. zoom hoạt động lỗi 2. hiển thị chưa tối ưu 3. l�
 5. Keep the start dialog, auto fullscreen + landscape lock on first tap (P02), F key, all HANDOFF §Avoid rules.
 
 ## Done when
-- [ ] Before/after screenshots at 360×800 rotated and 800×360 for sound, em, standing (+ one of waves) — after: rail + full-width stage + right control column, nothing overlapping, whole experiment visible.
-- [ ] Pinch zoom stays under the fingers, pan works only when zoomed, 1:1 resets, no accidental zoom from tap/drag/double-tap, EM rotate by one finger — verified with touch emulation in both orientations; written in Log.
-- [ ] Drawer opens/closes, all controls of each mode reachable, sliders drag the right way when rotated.
-- [ ] Also checked at 667×375, 844×390, 915×412; desktop 1366×768 and 1920×1080 identical to before (compare shots).
-- [ ] `node tools/shot.mjs p --perf` ≥ 50 fps; all checker runs exit 0; HANDOFF §State updated in 1–2 lines.
+- [x] Before/after screenshots at 360×800 rotated and 800×360 for sound, em, standing (+ one of waves) — after: rail + full-width stage + right control column, nothing overlapping, whole experiment visible.
+- [x] Pinch zoom stays under the fingers, pan works only when zoomed, 1:1 resets, no accidental zoom from tap/drag/double-tap, EM rotate by one finger — verified with touch emulation in both orientations; written in Log.
+- [x] Drawer opens/closes, all controls of each mode reachable, sliders drag the right way when rotated.
+- [x] Also checked at 667×375, 844×390, 915×412; desktop 1366×768 and 1920×1080 identical to before (compare shots).
+- [x] `node tools/shot.mjs p --perf` ≥ 50 fps; all checker runs exit 0; HANDOFF §State updated in 1–2 lines.
 
 ## Log
+- Tái hiện trước khi sửa (Playwright + CDP touch, 360×800 xoay và 800×360): pinch giữ đúng điểm dưới ngón, nhưng KHÔNG đi theo khi hai ngón cùng dịch (chỉ phóng, không kéo); pinch rất nhẹ để lại zoom 1,01× → nút 1:1 hiện "tự nhiên"; meta viewport thiếu `user-scalable=no` → trình duyệt tự phóng cả trang khi chụm/chạm đúp ngoài canvas (đây nhiều khả năng là "EM phóng to lệch" của chủ dự án). Sóng âm mất loa/tai vì sân khấu điện thoại < 600 px → bố cục "bars" (chỉ cột hạt). EM nhỏ/dẹt vì chừa 52 px cho thanh phát + 110 px nhãn.
+- Đã sửa: pinch = phóng quanh trung điểm cũ rồi dời theo trung điểm mới; < 1,04× tự về 1; `maximum-scale=1, user-scalable=no`; `html.phone{touch-action:none}`.
+- Bố cục mới: rail 60 px trái (Tùy chỉnh + 5 chế độ, nhãn 9,5 px), sân khấu, cột phải 48 px (⛶, 1:1, rồi ↻ ▶(48 px tròn) ⏭ 🔊 ở đáy). Ngăn kéo `#ctrl` được dời vào #stage (min(320 px, 48 %), tối thiểu 260 px), có tiêu đề đỏ + ✕, chạm nền mờ `#scrim` để đóng; desktop không đổi (so pixel cột trái = 0 khác biệt; sân khấu chỉ khác do thời điểm sóng).
+- Gotcha: khi xoay CSS, cuộn chạm gốc của ngăn kéo không chạy (giống thanh trượt) → ui.js tự cuộn bằng pointer events (ngón sang phải = cuộn xuống), nuốt click ngay sau khi cuộn (60 ms). `measure()` chỉ tính thanh phát khi nó còn trong #stage.
+- Chế độ: sound dùng bố cục 'side' khi hh < 420 (cả sân khấu hẹp 533 px ở 667×375); em: hh < 420 → chừa 18 px đáy, 64 px nhãn (sóng cao gấp ~3). Các chế độ khác giữ nguyên.
+- Đã đo bằng chạm giả lập: pinch ×3 giữ điểm, pinch-kéo theo ngón, kéo 1 ngón chỉ khi đã phóng, 1:1 hiện/ẩn đúng, chạm đúp/kéo ở 1× không phóng, EM 1 ngón xoay; ngăn kéo: mở/đóng, đủ điều khiển 5 chế độ, thanh trượt kéo đúng chiều, cuộn được (cả khi xoay).
+

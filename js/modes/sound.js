@@ -284,7 +284,7 @@ function layout(w, hh) {
   L.fs = phone ? 11 : 12.5;
   // compact = short stage (phone with the control sheet open): only labels + field
   L.tiny = hh < 240;                                  // tiny = landscape phone: field only
-  L.layout = !phone ? 'side' : hh >= 420 ? 'stack' : 'bars';   // side: figures left/right of the field · stack: figure above / below (portrait phone) · bars: markers only
+  L.layout = !phone || hh < 420 ? 'side' : 'stack';   // side: figures left/right of the field · stack: figure above / below (portrait phone) (phone landscape shell, hh < 420, is 'side' too; the old 'bars' branch is unused)
   L.compact = L.layout === 'stack' ? false : hh < 440;
   const talker = state.source === 'talker';
   labelKey = ''; L.fixedR = false; latOk = false;
@@ -382,7 +382,7 @@ function layoutSolid(w, hh) {
 
 // width (px) of the air column the AIR scene would have at this stage size (reference scale for the water scene)
 function airSpan(w, hh) {
-  const phone = w < 600, lay = !phone ? 'side' : hh >= 420 ? 'stack' : 'bars', compact = lay === 'stack' ? false : hh < 440;
+  const phone = w < 600, lay = !phone || hh < 420 ? 'side' : 'stack', compact = lay === 'stack' ? false : hh < 440;
   if (lay === 'stack') return w - 24;
   if (lay === 'bars') return w - 28;
   const srcW = clamp(w * 0.2, 120, 245), eTop = compact ? 8 : 60, eBot = compact ? 70 : 100;
