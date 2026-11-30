@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 05:28 UTC
 Needs: –
 Touches: js/modes/sound.js, img/anchors.json (only if the ear canal anchor must change)
 Model: Sonnet 5.5 · medium — clear geometric spec in one mode file; the result is checked on screenshots
