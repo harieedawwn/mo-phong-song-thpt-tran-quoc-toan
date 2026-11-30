@@ -36,6 +36,7 @@ const ui = mountShell({modes: MODES, onMode: id => setMode(id), onRestart: resta
 
 // readout chip collapse: a small ‹ at its right edge folds it into a 28 px "ⓘ" button (remembered)
 const chipTab = document.getElementById('chip-tab');
+const SHOW_CHIP = false;   // teacher: no readout box on the stage (kept in code, switched off)
 let chipOpen = uiStore.get('ui.chip') !== '0', chipX = -1, chipY = -1;
 function syncChipTab() {
   chipTab.textContent = chipOpen ? '‹' : 'ⓘ';
@@ -115,28 +116,36 @@ function measure() {
   const s = 0.25, bw = Math.ceil(W * s), bh = Math.ceil(H * s);
   if (boxC.width !== bw || boxC.height !== bh || !boxX) { boxC.width = bw; boxC.height = bh; boxX = boxC.getContext('2d', {willReadFrequently: true}); }
   const t0 = state.t, a0 = fx.a, f = mode.metrics().f, T = f > 0 ? 1 / f : 1;
-  let top = bh, bot = -1;
+  // two boxes: D = the running picture (draw only), A = with the paused labels. Centre D (what is on screen most of the time),
+  // then shift only as much as needed to keep A inside the free area.
+  const D = [bh, -1], A = [bh, -1];
+  const scan = (b) => {
+    const d = boxX.getImageData(0, 0, bw, bh).data;
+    for (let y = 0; y < bh; y++) {
+      if (y >= b[0] && y <= b[1]) continue;
+      for (let i = y * bw * 4 + 3, e = i + bw * 4; i < e; i += 4) if (d[i] > 24) { if (y < b[0]) b[0] = y; if (y > b[1]) b[1] = y; break; }
+    }
+  };
   fx.a = 1;
   try {
     for (let k = 0; k < 3; k++) {
       boxX.setTransform(1, 0, 0, 1, 0, 0); boxX.clearRect(0, 0, bw, bh); boxX.globalAlpha = 1;
       boxX.setTransform(s, 0, 0, s, 0, 0);
       state.t = 60 + k * T / 3;
-      mode.draw(boxX, W, H); if (mode.annotate) mode.annotate(boxX, W, H);
-      const d = boxX.getImageData(0, 0, bw, bh).data;
-      for (let y = 0; y < bh; y++) {
-        if (y >= top && y <= bot) continue;
-        for (let i = y * bw * 4 + 3, e = i + bw * 4; i < e; i += 4) if (d[i] > 24) { if (y < top) top = y; if (y > bot) bot = y; break; }
-      }
+      mode.draw(boxX, W, H); scan(D);
+      if (mode.annotate) { mode.annotate(boxX, W, H); scan(A); }
     }
   } finally { state.t = t0; fx.a = a0; }
-  if (bot < top) return;
+  if (D[1] < D[0]) return;
+  if (A[1] < A[0]) { A[0] = D[0]; A[1] = D[1]; }
   const pw = document.getElementById('play-wrap');
   let pbTop = H;
   if (pw) { const r = pw.getBoundingClientRect(), sr = stage.getBoundingClientRect(); if (r.height && r.top - sr.top < H - 8) pbTop = r.top - sr.top; }
-  const lo = 12, hi = pbTop - 12, ct = top / s, cb = (bot + 1) / s;
-  if (cb - ct > hi - lo) return;
-  oy = Math.round((lo + hi) / 2 - (ct + cb) / 2);
+  const lo = 12, hi = pbTop - 12, at = A[0] / s, ab = (A[1] + 1) / s;
+  if (ab - at > hi - lo) return;
+  let o = Math.round((lo + hi) / 2 - (D[0] / s + (D[1] + 1) / s) / 2);
+  if (at + o < lo) o = lo - at; else if (ab + o > hi) o = hi - ab;
+  oy = Math.round(o);
 }
 function draw(annotate) {
   if (!grid) return;
@@ -150,7 +159,7 @@ function draw(annotate) {
     ctx.globalAlpha = fx.a; fx.shadow = true;
     if (mode.annotate) mode.annotate(ctx, W, H);
     ctx.setTransform(kx, 0, 0, ky, 0, 0);
-    if (chipOpen) chip();
+    if (SHOW_CHIP && chipOpen) chip();
     fx.shadow = false; ctx.globalAlpha = 1;
   }
 }
@@ -165,7 +174,7 @@ function frame(ts) {
 function startLoop() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
 
 bus.on('change', e => {
-  if (e.key === 'playing') { if (state.playing) fx.a = 0; else startFade(); chipTab.hidden = state.playing; }
+  if (e.key === 'playing') { if (state.playing) fx.a = 0; else startFade(); chipTab.hidden = !SHOW_CHIP || state.playing; }
   else needBox = true;
   dirty = true;
 });
@@ -246,7 +255,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { di
 
 if (calm) state.playing = false;
 fx.a = state.playing ? 0 : 1;
-chipTab.hidden = state.playing;
+chipTab.hidden = !SHOW_CHIP || state.playing;
 window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), play, pause, restart, setMode, get mode() { return mode.id; }, state};
 if (/src=talker/.test(location.hash)) state.source = 'talker';   // checker / teacher link: #mode=sound&src=talker
 { const mm = /med=(air|water)/.exec(location.hash); if (mm) state.medium = mm[1]; }   // checker / teacher link: #mode=sound&med=water

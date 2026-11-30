@@ -28,7 +28,7 @@ let spr = null, rings = null, postG = null, rodG = null;
 const free = () => state.stEnd === 'free';
 const fN = () => free() ? (2 * state.stN - 1) * state.stv / (4 * ELL) : state.stN * state.stv / (2 * ELL);
 const dec = (x, d = 3) => String(+x.toPrecision(d)).replace('.', ',');
-const ORG = '#e8590c', BLU = '#1c7ed6', SUM = '#1f2a37';
+const ORG = '#e8590c', BLU = '#1c7ed6', SUM = '#1f2a37', GRN = '#2b8a3e', RED = '#d62828';
 const anyShown = () => state.stShowT || state.stShowR || state.stShowS;
 const shKey = () => (state.stShowT ? 1 : 0) + (state.stShowR ? 2 : 0) + (state.stShowS ? 4 : 0);
 const autoSlow = () => Math.min(1, niceSlow(fN(), 1.5));
@@ -263,22 +263,16 @@ function annotate(ctx) {
   if (b0 >= 0) {
     const n0 = xc + nodes[b0], n1 = xc + nodes[b0 + 1];
     rul(n0, n1, yRn);
-    tag(ctx, 'Cùng pha', (n0 + n1) / 2, yC, {size: fs - 1, fill: '#fff', stroke: C.ink2, color: C.ink2});
   }
   // free end = antinode (replaces that bụng pill), then bụng / nút pills
-  if (fr) { ctx.font = font(fs - 1, 700); const fw = textW(ctx, 'Đầu tự do = bụng') + 14; tag(ctx, 'Đầu tự do = bụng', Math.min(xR, L.w - 6 - fw / 2), yB, oP(C.comp)); }
-  for (const x of anti) tag(ctx, tB, xc + x, yB, oP(C.comp));
+  if (fr) { ctx.font = font(fs - 1, 700); const fw = textW(ctx, 'Đầu tự do = bụng') + 14; tag(ctx, 'Đầu tự do = bụng', Math.min(xR, L.w - 6 - fw / 2), yB, oP(RED)); }
+  for (const x of anti) tag(ctx, tB, xc + x, yB, oP(RED));
   for (const x of nodes) if (x > 1) tag(ctx, tN, xc + x, yN, oP(C.rare));
   // "Ngược pha" between the red and orange beads: on the bụng row over the node between them, else above the λ/2 ruler
   if (state.track && anti.length > 1) {
-    const xm = xc + (anti[0] + anti[1]) / 2, o = {size: fs - 1, fill: '#fff', stroke: C.track, color: C.track};
+    const xm = xc + (anti[0] + anti[1]) / 2, o = {size: fs - 1, fill: '#fff', stroke: GRN, color: GRN};
     if (!tag(ctx, 'Ngược pha', xm, yB, o)) tag(ctx, 'Ngược pha', xm, yRa - 26, o);
   }
-  // the driver end ≈ node: under the driver body (below the nút row), else right of the body
-  const dn = 'Đầu gắn cần rung ≈ nút';
-  ctx.font = font(fs - 1, 700);
-  const dw = textW(ctx, dn) + 14;
-  if (!tag(ctx, dn, Math.max(4 + dw / 2, xc), Math.max(cy + 168 * s + 16, yN + 24), oP('#fff', C.ink2))) tag(ctx, dn, xc + 66 * s + dw / 2 + 4, yN, oP('#fff', C.ink2));
   // velocity arrows on beads with envelope > 0,4·A: same direction in one bó, opposite in neighbouring bó
   let vt = L.Td;
   if (Math.abs(vt) < 0.05) vt = -L.T;                // at an extreme: the direction it is about to move (toward VTCB)
@@ -308,17 +302,6 @@ function annotate(ctx) {
     if (state.stShowR) va(BLU, xr0, lpx, dR, vm, uf.R);
     if (state.stShowS && ct > lpx) va(SUM, xr0, lpx, dS, 2 * vm, uAt);
   }
-  if (!(state.stShowT || state.stShowR)) return;
-  // reflection phase at the right end (top of the graph row, else between graph and string)
-  const right = (t, ys, o) => {
-    ctx.font = font(o.size, 700);
-    const x = Math.min(xR, L.w - 6 - (textW(ctx, t) + 14) / 2);
-    for (const y of ys) if (tag(ctx, t, x, y, o)) return true;
-    return false;
-  };
-  const yE = lanes ? [ty, L.gy + L.amax + 14, yRa - 26] : [yRa - 26, yRa - 52];
-  const oE = {size: fs - 1, fill: '#fff', stroke: BLU, color: BLU};
-  if (!right(fr ? 'Phản xạ ở đầu tự do: cùng pha' : 'Phản xạ ở đầu cố định: ngược pha', yE, oE)) right(fr ? 'Đầu tự do: cùng pha' : 'Đầu cố định: ngược pha', yE, oE);
 }
 
 function controls() {

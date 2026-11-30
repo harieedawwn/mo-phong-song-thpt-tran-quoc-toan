@@ -65,7 +65,7 @@ function layout(w, hh) {
   L.al = L.mx + (phone ? 2 : 8); L.ar = w - L.mx - 2;
   L.emax = clamp((L.ab - L.at - (L.micro ? 30 : 110)) / 2, 18, phone ? 100 : 130);
   L.lx = (L.ar - L.al) * 0.9;                  // x axis length (world)
-  L.ax = L.lx - 14;                            // the wave runs up to here
+  L.ax = L.lx * 0.86;                          // the wave runs up to here: the axis tip sticks out well beyond it
   cam.cx = L.lx / 2; cam.F = 3.5 * L.lx; cam.fy = NaN;
   L.ax3 = phone ? 2.4 : 3; L.ah = phone ? 11 : 13; L.lf = phone ? 13 : 16;
   const n = Math.ceil(L.lx / 3) + 2;
@@ -76,11 +76,11 @@ function fit() {
   if (cam.fy === cam.yaw && cam.fp === cam.pitch) return;
   cam.fy = cam.yaw; cam.fp = cam.pitch;
   cam.cy = Math.cos(cam.yaw); cam.sy = Math.sin(cam.yaw); cam.cp = Math.cos(cam.pitch); cam.sp = Math.sin(cam.pitch);
-  const em = L.emax, Z = em * 1.3 + 30;
+  const em = L.emax, Zp = em * 1.7 + 60, Zn = em * 1.3 + 24;   // long axes + their letters (c, E, B) stay inside
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let i = 0; i < 8; i++) {   // corners of the E plane (z = 0) and of the B plane (y = 0): the hull of the scene
-    const b = i & 4, ys = i & 2 ? em + 36 : -em - 30, zs = i & 2 ? Z : -Z;
-    rot((i & 1 ? L.lx + 12 : -16) - cam.cx, b ? 0 : ys, b ? zs : 0);
+    const b = i & 4, ys = i & 2 ? em * 1.3 + 52 : -em - 30, zs = i & 2 ? Zp : -Zn;
+    rot((i & 1 ? L.lx + 30 : -16) - cam.cx, b ? 0 : ys, b ? zs : 0);
     const k = cam.F / (cam.F - RZ), sx = RX * k, sy = -RY * k;
     if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
   }
@@ -116,7 +116,7 @@ const geom = () => {
 // faint floor grid in the x–z plane (the B plane): ~20 projected lines per frame + a very light fill
 function floor(bm) {
   return ctx => {
-    const Z = bm + 10, xl = -8, xr = L.lx, sx = L.lx / 14;
+    const Z = bm + 10, xl = -8, xr = L.ax + 12, sx = L.lx / 14;
     ctx.beginPath();
     proj(xl, 0, -Z); ctx.moveTo(QX, QY); proj(xr, 0, -Z); ctx.lineTo(QX, QY); proj(xr, 0, Z); ctx.lineTo(QX, QY); proj(xl, 0, Z); ctx.lineTo(QX, QY); ctx.closePath();
     ctx.fillStyle = 'rgba(26,135,214,.04)'; ctx.fill(); ctx.strokeStyle = 'rgba(26,135,214,.22)'; ctx.lineWidth = 1; ctx.stroke();
@@ -127,6 +127,13 @@ function floor(bm) {
   };
 }
 const floorFn = {bm: -1, fn: null};
+// the E plane (x–y, z = 0): thin, very light red fill with a red border, under everything like the floor
+function ePlane(ctx, em) {
+  const Y = em + 10, xl = -8, xr = L.ax + 12;
+  ctx.beginPath();
+  proj(xl, -Y, 0); ctx.moveTo(QX, QY); proj(xr, -Y, 0); ctx.lineTo(QX, QY); proj(xr, Y, 0); ctx.lineTo(QX, QY); proj(xl, Y, 0); ctx.lineTo(QX, QY); ctx.closePath();
+  ctx.fillStyle = 'rgba(214,40,40,.035)'; ctx.fill(); ctx.strokeStyle = 'rgba(214,40,40,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
+}
 
 // field vectors from the x axis. field 0 = E (along y), 1 = B (along z); side 1 = u > 0 half-plane, −1 = u < 0.
 // Arrowheads scale with perspective (bigger in front). Two passes (dark outline, colour) unless dark is null.
@@ -192,9 +199,10 @@ function axis(ctx, ax, ay, az, bx, by, bz, color, letter) {
 }
 function axes(ctx, g) {
   const {em, bm} = g, bz = Math.max(bm, em * 0.5) + 16;
-  axis(ctx, -14, 0, 0, L.lx, 0, 0, C.ink, 'x');
-  axis(ctx, 0, -em * 0.25, 0, 0, em + 18, 0, C.comp, 'y');
-  axis(ctx, 0, 0, -bz, 0, 0, bz, C.rare, 'z');
+  // teacher: axes labelled c (propagation, speed of light), E, B; tips well beyond the wave and the planes
+  axis(ctx, -14, 0, 0, L.lx, 0, 0, C.ink, 'c');
+  axis(ctx, 0, -em * 0.25, 0, 0, em * 1.3 + 26, 0, C.comp, 'E');
+  axis(ctx, 0, 0, -bz, 0, 0, bz * 1.3 + 14, C.rare, 'B');
   // O: on the side away from the three positive axes
   rot(1, 0, 0); let ux = RX, uy = -RY; rot(0, 1, 0); ux += RX; uy -= RY; rot(0, 0, 1); ux += RX; uy -= RY;
   const ul = Math.sqrt(ux * ux + uy * uy) || 1;
@@ -226,47 +234,24 @@ function draw(ctx) {
 
   // 1 · floor (x–z plane), very faint, under everything
   if (state.emB) { if (floorFn.bm !== bm) { floorFn.bm = bm; floorFn.fn = floor(bm); } floorFn.fn(ctx); }
+  if (state.emE) ePlane(ctx, em);
   // 2 · layers behind the axes, 3 · axes, 4 · layers in front
   for (let i = 0; i < 4; i++) if (LD[ORD[i]] < 0) layer(ctx, g, ORD[i], n, hd);
   axes(ctx, g);
   for (let i = 0; i < 4; i++) if (LD[ORD[i]] >= 0) layer(ctx, g, ORD[i], n, hd);
 
-  if (!L.micro) { triad(ctx); drawBar(ctx); }
+  if (!L.micro) drawBar(ctx);   // corner triad removed: the big axes carry c, E, B
 }
 
-// small 3D axis triad turning with the camera (letters only – axis letters are allowed while running): v along x, E along y, B along z
-const TRO = {width: 1.6, size: 6, color: C.ink2};
-function triad(ctx) {
-  const s = L.phone ? 20 : 26, ox = L.w - (L.phone ? 34 : 46), oy = L.yBlocks - (L.phone ? 40 : 52);
-  if (oy - s - 8 < cam.boxB - 30) return;
-  const fs = L.phone ? 10 : 11.5;
-  for (let i = 0; i < 3; i++) {
-    rot(i === 0 ? s : 0, i === 1 ? s : 0, i === 2 ? s : 0);
-    const dx = RX, dy = -RY, l = Math.sqrt(dx * dx + dy * dy), col = i === 0 ? C.ink2 : i === 1 ? C.comp : C.rare;
-    TRO.color = col;
-    if (l > 5) arrow(ctx, ox, oy, ox + dx, oy + dy, TRO);
-    const q = l > 5 ? (l + 8) / l : 0;
-    text(ctx, i === 0 ? 'v' : i === 1 ? 'E' : 'B', ox + dx * q + (q ? 0 : 9), oy + dy * q + (q ? 0 : -9), {size: fs, weight: 800, color: col});
-  }
-}
 
 // screen direction of a world axis (unit, in SX / SY); 0 length when seen end-on
 let SX = 0, SY = 0;
 function sdir(x, y, z) { proj(0, 0, 0); const a = QX, b = QY; proj(x, y, z); SX = QX - a; SY = QY - b; const l = Math.sqrt(SX * SX + SY * SY); if (l > 1e-3) { SX /= l; SY /= l; } return l; }
-// a pill beside an axis point, pushed to the left/upper side of the axis
-function axisPill(ctx, t, x, y, z, ax, ay, az, col) {
-  const l = sdir(ax, ay, az); proj(x, y, z);
-  let nx = -SY, ny = SX; if (nx > 0.2 || (nx > -0.2 && ny > 0)) { nx = -nx; ny = -ny; }
-  if (l < 14) { nx = 0.7; ny = -0.7; }
-  pill(ctx, t, QX + nx * 18, QY + ny * 18, {size: L.fs, fill: col, stroke: col, color: '#fff', pad: 6});
-}
 
 // paused only: every word, the λ ruler and the "cùng pha" marker
 function annotate(ctx) {
   if (!L.w) return;
   const {w, fs, phone} = L, {lam, em, bm, front} = geom(), band = BANDS[state.band] || BANDS[6];
-  if (state.emE) axisPill(ctx, 'E', 0, em * 0.72, 0, 0, 1, 0, C.comp);
-  if (state.emB) axisPill(ctx, 'B', 0, 0, Math.max(bm, em * 0.5) * 0.72, 0, 0, 1, C.rare);
   if (L.micro) return;
 
   // λ ruler between two E crests, along the x axis below the wave (skipped when the x axis is seen too end-on)
@@ -294,10 +279,10 @@ function annotate(ctx) {
   // propagation direction (screen direction of +x) + speed, under the scene
   const py = L.py, ax0 = L.mx + 28;
   if (lx > 12) arrow(ctx, ax0 - SX * 18, py - SY * 18, ax0 + SX * 18, py + SY * 18, {width: 2, size: 8, color: C.ink2});
-  text(ctx, phone ? 'Phương truyền sóng, v = c = 3·10⁸ m/s' : 'Phương truyền sóng (v = c = 3·10⁸ m/s)', ax0 + 26, py, {size: fs, weight: 700, align: 'left', color: C.ink2});
+  text(ctx, phone ? 'c = 3·10⁸ m/s (tốc độ ánh sáng)' : 'Phương truyền sóng: c = 3·10⁸ m/s (tốc độ ánh sáng)', ax0 + 26, py, {size: fs, weight: 700, align: 'left', color: C.ink2});
   // legend
   const lgx = phone ? 10 : w - 12, al = phone ? 'left' : 'right', ly = phone ? L.top - 28 : 16;
-  text(ctx, 'E ⟂ B ⟂ v → sóng ngang', lgx, ly, {size: fs + 1, weight: 800, align: al});
+  text(ctx, 'E ⟂ B ⟂ c → sóng ngang', lgx, ly, {size: fs + 1, weight: 800, align: al});
   if (!L.short) text(ctx, 'Truyền được trong chân không', lgx, ly + 17, {size: fs, weight: 600, align: al, color: C.muted});
 
   // spectrum direction
@@ -322,10 +307,6 @@ function inPhase(ctx, lam, front, em, bm) {
   if (eL > 12) { arrow(ctx, x, y, ex, ey, {width: 7.5, size: 14, color: '#fff'}); arrow(ctx, x, y, ex, ey, {width: 3.4, size: 10, color: '#c2410c'}); }
   if (bL > 12) { arrow(ctx, x, y, bx, by, {width: 7.5, size: 14, color: '#fff'}); arrow(ctx, x, y, bx, by, {width: 3.4, size: 10, color: '#1361ad'}); }
   ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, TAU); ctx.fill();
-  const t = L.phone ? 'Cùng pha: E, B cùng cực đại' : 'Cùng pha: E và B cùng đạt cực đại tại một điểm';
-  ctx.font = font(L.fs - 0.5, 700);
-  const tw = textW(ctx, t) + 14, lx = clamp(ex, tw / 2 + 4, L.w - tw / 2 - 4);
-  pill(ctx, t, lx, Math.max(Math.min(ey, by) - 16, 12), {size: L.fs - 0.5});
 }
 
 // one rounded bar, 7 segments (gamma → vô tuyến) with soft vertical gradients; selected segment is raised with a red outline

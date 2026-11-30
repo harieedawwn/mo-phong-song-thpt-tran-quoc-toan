@@ -21,16 +21,16 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 // Label pill centred at (x, y). Returns its width.
+// Label without a frame (the teacher wants no boxes around labels): bold text with a thin paper-coloured halo so it stays
+// readable over lines. Old call sites still pass fill/stroke: a filled pill with white text becomes text in the fill colour.
 export function pill(ctx, text, x, y, {size = 12, fill = '#fff', stroke = C.ink, color = C.ink, mono = false, weight = 700, pad = 7} = {}) {
   ctx.font = font(size, weight, mono);
-  const w = textW(ctx, text) + pad * 2, h = size + 9;
-  ctx.beginPath(); roundRect(ctx, x - w / 2, y - h / 2, w, h, 6);
-  ctx.fillStyle = fill;
-  if (fx.shadow && fill !== 'transparent' && stroke) { ctx.shadowColor = 'rgba(15,45,80,.2)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
-  else ctx.fill();
-  if (stroke) { ctx.lineWidth = 1.5; ctx.strokeStyle = stroke; ctx.stroke(); }
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 0.5);
+  const w = textW(ctx, text) + pad * 2;
+  const white = /^#fff(fff)?$/i.test(color);
+  const col = white && fill && fill !== 'transparent' && !/^#fff(fff)?$/i.test(fill) ? fill : color;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(245,250,254,.95)'; ctx.strokeText(text, x, y + 0.5);
+  ctx.fillStyle = col; ctx.fillText(text, x, y + 0.5);
   return w;
 }
 export function text(ctx, s, x, y, {size = 12, weight = 600, color = C.ink, align = 'center', base = 'middle', mono = false} = {}) {

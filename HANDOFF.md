@@ -21,7 +21,9 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - No corner-bracket panel decoration, no ? help button, no camera button, no top reset button, no fullscreen button (a start dialog asks "Xem toàn màn hình?" with Có default; it also unlocks sound, which is ON by default).
 - No "Phần tử đỏ" mini-scope graph panel (removed). The red bead is the same size as blue beads and shows its trajectory segment; in its toggle only the icon is red.
 - Slow motion: max ×20 in every mode, ×50 only in Sóng âm. Auto default never beyond those.
-- No heavy grid: paper is light blue, grid barely visible, big cells. Theme = light sea blue (CSS vars keep old names: `--red` is the blue accent).
+- No grid at all (removed 2026-11-30): plain light paper. Theme = light sea blue (CSS vars keep old names: `--red` is the blue accent).
+- Labels have NO frames/boxes (ink.js pill() draws haloed text only). No readout chip on the stage (main.js SHOW_CHIP=false). Removed notes: "Cùng pha", "Phản xạ ở đầu … ngược pha", "Đầu gắn cần rung ≈ nút", EM "Cùng pha: …". Colours: title red #d62828, "Bụng sóng" red, "Ngược pha" green #2b8a3e. School name: no border, bottom-left corner.
+- EM: axes labelled c / E / B (no x,y,z, no corner triad), E plane = thin plane with red border.
 - Never break shared classes (`.seg`, `.tg`, `.chip`): after CSS edits screenshot the left panel of 2 modes.
 
 ## State (v7, all done)
@@ -30,4 +32,4 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Not tested on a real projector/phone by the manager; the owner tests on a 1920×1080 laptop (Opera).
 
 ## Next
-- P01 (EM rotatable 3D) written, waiting for the executor. Then: triage `docs/INBOX.md` + the owner's messages, small fixes directly, big ones → next phase file, executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
+- P01 done. P02 (phone landscape + fullscreen button) and P03 (sound particles/ear) TODO, can run in parallel. Then: triage `docs/INBOX.md` + the owner's messages, small fixes directly, big ones → next phase file, executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
