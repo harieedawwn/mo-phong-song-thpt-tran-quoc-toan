@@ -18,7 +18,9 @@ let restX = new Float32Array(0), rulerN = -1;
 
 const niceF = f => f < 100 ? Math.round(f) : Number(f.toPrecision(f < 1000 ? 2 : 3));
 const fPos = f => Math.round(1000 * Math.log(f / F_MIN) / Math.log(F_MAX / F_MIN));
-function setF(f) { set('f', f); set('slow', niceSlow(f)); }
+// sound: slow enough to follow each particle's oscillation (owner, 02/12: ×50 was still too fast) → ~0,6 Hz on screen, up to ×10 000
+const SLOW_MAX = 10000, soundSlow = f => niceSlow(f, 0.6, SLOW_MAX);
+function setF(f) { set('f', f); set('slow', soundSlow(f)); }
 
 // Raster figures (v4, SPEC §7): speaker and talker are WebP sprites; every number comes from img/anchors.json (image px).
 // The figure objects keep the old interface (x, y, s, w, h, px, place, drawDyn) so layout/labels code is shared: design units = image px here.
@@ -128,6 +130,18 @@ AN.ready.then(buildCanal);
 let sprC = null, sprCr = 0;
 // One air lattice from the source into the canal (side layout, air): the same rest x-spacing, row y's and radius everywhere.
 // Lattice points over the ear picture (screen x ≥ pinna edge) are drawn by ear.draw, clipped to the canal band; the rest by draw().
+// alpha of ear-base.webp at 1/4 resolution: lets the lattice fill the open air in front of the pinna (owner: no empty gap
+// between the outside column and the canal) while never drawing particles over the skin outside the canal band
+let earA = null, earAW = 0, earAH = 0;
+iEar.ready.then(e => {
+  if (!e.ok) return;
+  const w = earAW = Math.ceil(e.img.naturalWidth / 4), h = earAH = Math.ceil(e.img.naturalHeight / 4), c = document.createElement('canvas');
+  c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(e.img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data; earA = new Uint8Array(w * h);
+  for (let i = 0; i < earA.length; i++) earA[i] = d[i * 4 + 3];
+  if (L.w) buildLat();
+});
+const airAt = (xi, yi) => { const x = Math.round(xi / 4), y = Math.round(yi / 4); return x < 0 || y < 0 || x >= earAW || y >= earAH || earA[y * earAW + x] < 16; };
 let latOk = false, latK0 = 1e9, latN = 0, LRX = new Float32Array(0), LRY = LRX, LWX = LRX;
 function buildLat() {
   latOk = false; latK0 = 1e9; latN = 0;
@@ -149,7 +163,9 @@ function buildLat() {
     if (k < latK0) latK0 = k;
     for (let j = 0; j < L.rows; j++) {
       const sy = L.fieldTop + (j + 0.5) * L.dy, yi = LCY + (sy - gy) / wk, [yc, hf] = band(xi);
-      if (Math.abs(yi - yc) > hf - rI * 1.6 || xi > last[0] + tilt * (yi - last[1]) - mI) continue;
+      const inCanal = Math.abs(yi - yc) <= hf - rI * 1.6 && xi <= last[0] + tilt * (yi - last[1]) - mI;
+      const m = rI + 6, open = earA && xi < c[0][0] && airAt(xi, yi) && airAt(xi + m, yi) && airAt(xi - m, yi) && airAt(xi, yi + m) && airAt(xi, yi - m) && airAt(xi + m, yi + m) && airAt(xi + m, yi - m);
+      if (!inCanal && !open) continue;
       LRX[latN] = sx - gx; LRY[latN] = sy - gy; LWX[latN] = (k + 1) * L.dx; latN++;
     }
   }
@@ -734,7 +750,7 @@ function controls() {
       lab('vol', 'Độ to', dbVal), dbSlider,
       lab('medium', 'Môi trường'),
       h('div', {class: 'chips g2'}, ...Object.keys(MEDIUM).map(k => chip(MEDIUM[k], () => state.medium === k, () => set('medium', k)))),
-      ...slowControl(50)),
+      ...slowControl(SLOW_MAX)),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')))
@@ -747,7 +763,7 @@ function probe() { PR.a = wave.s(L.airW || 0); PR.b = PR.a; return PR; }
 
 export default {
   probe, id: 'sound', group: 'mech', title: 'Sóng âm', short: 'Sóng âm', icon: 'vol',
-  defaults: {get slow() { return niceSlow(state.f); }},
+  defaults: {get slow() { return soundSlow(state.f); }},
   metrics: () => ({f: state.f, v: SPEED[state.medium] || SPEED.air}),
   readout: () => readout(),
   controls, layout, draw, annotate, pointer,

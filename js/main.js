@@ -144,6 +144,7 @@ function measure() {
   const lo = 12, hi = pbTop - 12, at = A[0] / s, ab = (A[1] + 1) / s;
   if (ab - at > hi - lo) return;
   let o = Math.round((lo + hi) / 2 - (D[0] / s + (D[1] + 1) / s) / 2);
+  if (mode.dropY) o += mode.dropY * (hi - lo);   // a mode may sit a bit lower than centre (standing: more air under the header)
   if (at + o < lo) o = lo - at; else if (ab + o > hi) o = hi - ab;
   oy = Math.round(o);
 }

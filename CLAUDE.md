@@ -37,7 +37,7 @@ Bugs/wishes from the owner: `docs/INBOX.md`. The manager chat plans phases; the 
 - **While the wave runs, no text on the stage** (axis letters O, x, u only). All labels/rulers/readouts appear only when paused (SPEC §1).
 - **Depth is wanted:** gradients and baked shadows are allowed (v2's no-gradient rule is cancelled). Still forbidden: neon, glow/bloom,
   CSS `filter`/`backdrop-filter`, `shadowBlur` in per-frame loops, WebGL, any library, network fonts/requests.
-- Keep the school identity (layout per HANDOFF): title **THÍ NGHIỆM MÔ PHỎNG SÓNG** (v7: accent sea-blue, top of the left column) and school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line (v7: bottom-right corner of the stage).
+- Keep the school identity (layout per HANDOFF): title **THÍ NGHIỆM MÔ PHỎNG SÓNG** (red #d62828, top of the left column; phone: in the drawer) and school name **TRƯỜNG THPT TRẦN QUỐC TOẢN (ĐỒNG THÁP)** on one line: small sea-blue text, no box, top-right of the stage, left of the round fullscreen button (`#school` right:52px; phone: right corner, the button lives in `#rcol`). Nothing may cover it, and modes keep their top-right corner free.
 - **No scrollbar** (page or panels) at any checker size. **Fast on phones and in the Zalo in-app browser** (≥ 50 fps, no per-frame allocation).
 - All URLs **relative** (site lives under `/mo-phong-song-thpt-tran-quoc-toan/`). File names are case-sensitive.
 - Graphics may only get better: compare before/after screenshots; revert anything not clearly better.

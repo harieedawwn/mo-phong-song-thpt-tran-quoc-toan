@@ -61,7 +61,7 @@ function layout(w, hh) {
   // scene area: below the legend, above the propagation line (paused) and the spectrum bar
   L.py = L.yBlocks - (phone ? 42 : 46);
   L.at = L.micro ? 30 : phone ? L.top - 8 : L.short ? 36 : 40;
-  L.ab = L.micro ? hh - 8 : L.py - 14;
+  L.ab = L.micro ? hh - 8 : L.yBlocks - 30;     // the propagation line under the scene is gone (02/12): the scene may use that space
   L.al = L.mx + (phone ? 2 : 8); L.ar = w - L.mx - 2;
   L.emax = clamp((L.ab - L.at - (L.micro ? 30 : hh < 420 ? 64 : 110)) / 2, 18, phone ? 100 : 130);
   L.lx = (L.ar - L.al) * 0.9;                  // x axis length (world)
@@ -181,20 +181,28 @@ function layer(ctx, g, id, n, hd) {
 
 const AXO = {width: 3, size: 13, color: C.ink};
 // one axis from world point a to b (arrow at b) with its letter beyond the tip; seen end-on → ⊙ (toward the viewer) or ⊗
+// axis letter with the vector sign: a small horizontal arrow right above it (owner, 02/12)
+function vecLetter(ctx, letter, x, y, color) {
+  text(ctx, letter, x, y, {size: L.lf, weight: 800, color});
+  const hw = L.lf * 0.36, ay = y - L.lf * 0.78, hs = Math.max(3, L.lf * 0.2);
+  ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = Math.max(1.4, L.lf * 0.1); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - hw, ay); ctx.lineTo(x + hw - hs * 0.6, ay); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + hw + 0.5, ay); ctx.lineTo(x + hw - hs, ay - hs * 0.6); ctx.lineTo(x + hw - hs, ay + hs * 0.6); ctx.closePath(); ctx.fill();
+}
 function axis(ctx, ax, ay, az, bx, by, bz, color, letter) {
   proj(ax, ay, az); const x1 = QX, y1 = QY;
   proj(bx, by, bz); const x2 = QX, y2 = QY, near = QZ > 0, dx = x2 - x1, dy = y2 - y1, l = Math.sqrt(dx * dx + dy * dy);
   AXO.width = L.ax3; AXO.size = L.ah; AXO.color = color;
   if (l > 14) {
     arrow(ctx, x1, y1, x2, y2, AXO);
-    text(ctx, letter, x2 + dx / l * (L.lf * 0.8), y2 + dy / l * (L.lf * 0.8), {size: L.lf, weight: 800, color});
+    vecLetter(ctx, letter, x2 + dx / l * (L.lf * 0.8), y2 + dy / l * (L.lf * 0.8), color);
   } else {
     proj(0, 0, 0); const ox = QX, oy = QY, r = L.phone ? 6 : 7;
     ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = L.ax3 * 0.7;
     ctx.beginPath(); ctx.arc(ox, oy, r, 0, TAU); ctx.stroke(); ctx.beginPath();
     if (near) { ctx.arc(ox, oy, 2.2, 0, TAU); ctx.fill(); }
     else { const q = r * 0.62; ctx.moveTo(ox - q, oy - q); ctx.lineTo(ox + q, oy + q); ctx.moveTo(ox + q, oy - q); ctx.lineTo(ox - q, oy + q); ctx.stroke(); }
-    text(ctx, letter, ox + r + L.lf * 0.55, oy + r + L.lf * 0.3, {size: L.lf, weight: 800, color});
+    vecLetter(ctx, letter, ox + r + L.lf * 0.55, oy + r + L.lf * 0.3, color);
   }
 }
 function axes(ctx, g) {
@@ -276,16 +284,7 @@ function annotate(ctx) {
   }
   if (state.emE && state.emB) inPhase(ctx, lam, front, em, bm);
 
-  // propagation direction (screen direction of +x) + speed, under the scene
-  const py = L.py, ax0 = L.mx + 28;
-  if (lx > 12) arrow(ctx, ax0 - SX * 18, py - SY * 18, ax0 + SX * 18, py + SY * 18, {width: 2, size: 8, color: C.ink2});
-  text(ctx, phone ? 'c = 3·10⁸ m/s (tốc độ ánh sáng)' : 'Phương truyền sóng: c = 3·10⁸ m/s (tốc độ ánh sáng)', ax0 + 26, py, {size: fs, weight: 700, align: 'left', color: C.ink2});
-  // legend
-  const lgx = phone ? 10 : w - 56,   // right edge stops left of the fullscreen button
-     al = phone ? 'left' : 'right', ly = phone ? L.top - 28 : 16;
-  text(ctx, 'E ⟂ B ⟂ c → sóng ngang', lgx, ly, {size: fs + 1, weight: 800, align: al});
-  if (!L.short) text(ctx, 'Truyền được trong chân không', lgx, ly + 17, {size: fs, weight: 600, align: al, color: C.muted});
-
+  // (owner, 02/12: no propagation line and no 'E ⟂ B ⟂ c' legend; the c / E / B axes say it)
   // spectrum direction
   const ay = L.yBlocks - 14;
   arrow(ctx, L.mx, ay, w - L.mx, ay, {width: 1.6, size: 7, color: C.muted});

@@ -344,7 +344,7 @@ function probe() {
 }
 
 export default {
-  probe, id: 'standing', group: 'mech', title: 'Sóng dừng', short: 'Dừng', icon: 'standing',
+  probe, id: 'standing', group: 'mech', title: 'Sóng dừng', short: 'Dừng', icon: 'standing', dropY: 0.07,
   defaults: {get slow() { return autoSlow(); }},
   metrics: () => ({f: fN(), v: state.stv}),
   readout, controls, layout, draw, annotate, update() {}, reset() {}

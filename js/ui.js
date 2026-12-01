@@ -182,7 +182,7 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
   const $ = id => document.getElementById(id);
   const app = $('app'), stage = $('stage');
 
-  // school name: always bottom-left of the stage (phone: smaller, CSS)
+  // school name: top-right of the stage, left of the fullscreen button (phone: smaller, right corner; CSS)
   stage.append($('school'));
 
   // side column collapse (desktop): slide out with transform, then drop the grid column once (one stage re-layout)

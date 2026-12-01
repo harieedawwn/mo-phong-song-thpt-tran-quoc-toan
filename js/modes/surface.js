@@ -209,12 +209,13 @@ function annotate(ctx) {
       ruler(ctx, xa, xb, y0 - L.amax - 34, 'λ = ' + a + ' ' + b, {size: fs, maxX: w - 4});
     }
   }
-  // direction + meaning of the orbit
+  // direction: top-LEFT (owner, 02/12: the top-right corner belongs to the school name + fullscreen button); 20 px above the λ ruler
   const ay = L.phone ? L.top0 - 36 : L.top0 - 40, ph = L.phone;
-  arrow(ctx, w - (ph ? 34 : 120), ay, w - 10, ay, {width: 2, size: ph ? 7 : 9, color: C.ink2});
-  const dir = ph ? 'Truyền sóng' : 'Phương truyền sóng';
-  ctx.font = font(fs - (ph ? 1 : 0), 700);
-  pill(ctx, dir, w - (ph ? 40 : 128) - textW(ctx, dir) / 2 - 14, ay, {size: fs - (ph ? 1 : 0), fill: C.paper, stroke: null, color: C.ink2});
+  const dir = ph ? 'Truyền sóng' : 'Phương truyền sóng', dfs = fs - (ph ? 1 : 0);
+  ctx.font = font(dfs, 700);
+  const dtw = textW(ctx, dir), dx0 = 14;
+  pill(ctx, dir, dx0 + dtw / 2, ay, {size: dfs, fill: C.paper, stroke: null, color: C.ink2, pad: 0});
+  arrow(ctx, dx0 + dtw + 10, ay, dx0 + dtw + (ph ? 40 : 100), ay, {width: 2, size: ph ? 7 : 9, color: C.ink2});
   if (state.track && state.orbits) pill(ctx, ph ? 'Quỹ đạo = dao động dọc + ngang' : 'Quỹ đạo tròn = dao động dọc + dao động ngang', w / 2, L.h - (ph ? 72 : 78), {size: fs - 1, fill: C.paper, stroke: C.red, color: C.red});
   if (P.deep) pill(ctx, 'Càng sâu dao động càng yếu', Math.min(w - 90, tx0 + 120), y0 + P.hd * 0.5, {size: fs - 1, fill: C.paper, stroke: null, color: C.ink2});
 }

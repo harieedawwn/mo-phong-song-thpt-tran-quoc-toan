@@ -16,11 +16,11 @@ export function describePitch(f) {
 export const levelToGain = db => Math.pow(10, (clamp(db, 20, 100) - 100) / 70);
 
 // Nice slow-motion factor (1, 2, 5 ·10ⁿ) so the drawn oscillation runs at about `target` Hz.
-export function niceSlow(f, target = 1.6) {
+export function niceSlow(f, target = 1.6, maxN = 20) {
   const want = Math.max(1, f / target), e = Math.floor(Math.log10(want));
   let best = 1, bd = Infinity;
   for (const m of [1, 2, 5, 10]) { const n = m * 10 ** e, d = Math.abs(Math.log(n / want)); if (d < bd) { bd = d; best = n; } }
-  return Math.max(1 / 20, 1 / best);   // never slower than ×20 (teacher request)
+  return Math.max(1 / maxN, 1 / best);   // never slower than ×maxN (×20 by default, teacher request; sound allows more)
 }
 
 /**
