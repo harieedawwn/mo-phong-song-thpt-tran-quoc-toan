@@ -678,7 +678,7 @@ function annotate(ctx) {
   // --- λ bracket under the field (REAL wavelength)
   if (rx >= 0 && !L.compact) {
     const [n, u] = lenParts(wave.lam);
-    ruler(ctx, rx, rx + lam, fieldBot + (L.layout === 'side' ? 56 : 47), 'λ = ' + n + ' ' + u, {size: fs + 0.5, color: C.ink, maxX: L.w - 4});
+    ruler(ctx, rx, rx + lam, fieldBot + (L.layout === 'side' ? 56 : 47), 'λ = ' + n + ' ' + u + (wave.clamped ? ' (tỉ lệ minh họa)' : ''), {size: fs + 0.5, color: C.ink, maxX: L.w - 4});
   }
   // --- water: names of the two devices and of the medium
   if (solid()) {
@@ -723,7 +723,11 @@ function annotate(ctx) {
 }
 
 // source chips / loudspeaker view exist only in air (in water the source touches the medium)
-function airOnly(el) { bind(() => { el.hidden = state.medium !== 'air'; }); return el; }
+// water has no talker/speaker choice: keep the group in place (dimmed, not clickable) so the sliders below never jump
+function airOnly(el) {
+  bind(() => { const off = state.medium !== 'air'; el.style.opacity = off ? '0.4' : ''; el.style.pointerEvents = off ? 'none' : ''; el.setAttribute('aria-disabled', off ? 'true' : 'false'); });
+  return el;
+}
 
 function controls() {
   const fVal = h('span', {class: 'val'}), fNote = h('p', {class: 'note'});
@@ -750,7 +754,7 @@ function controls() {
       lab('vol', 'Độ to', dbVal), dbSlider,
       lab('medium', 'Môi trường'),
       h('div', {class: 'chips g2'}, ...Object.keys(MEDIUM).map(k => chip(MEDIUM[k], () => state.medium === k, () => set('medium', k)))),
-      ...slowControl(SLOW_MAX)),
+      ...slowControl(SLOW_MAX), h('p', {class: 'note', text: 'Tự chỉnh khi đổi tần số (≈ 0,6 dao động/giây trên hình)'})),
     group('show', 'Hiển thị',
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi một phần tử (màu đỏ)', 'tred')))

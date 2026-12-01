@@ -51,10 +51,12 @@ syncChipTab();
 function setMode(id) {
   const m = byId(id) || MODES[0];
   if (mode && mode !== m && mode.leave) mode.leave();
+  const switching = !!mode && mode !== m;
   mode = m; state.t = 0; zoomTo(1, 0, 0); if (m.reset) m.reset();
   canvas.style.cursor = m.drag ? 'grab' : '';
   set('mode', m.id);
   set('slow', m.defaults.slow);
+  if (switching && !state.playing) play();   // a new mode always starts running (a pause in the previous tab must not carry over)
   m.layout(W, H);
   needBox = true;
   ui.setMode(m);

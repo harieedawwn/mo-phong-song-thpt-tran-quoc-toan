@@ -13,7 +13,6 @@ import {loadArt} from '../art/sprite.js';
 const duck = loadArt('duck');
 
 const F_MIN = 0.2, F_MAX = 2, V_MIN = 0.5, V_MAX = 4, A_MAX = 10;
-const SHOW_M = 6;
 const WINK = '#1864ab', BED = '#e9dfc3';
 let wGrad = null, wKey = '', bGrad = null, bKey = '', spr = null;   // cached gradients (rebuilt only when the geometry changes) + sphere sprites
 function waterGrad(ctx, y0, y1) {
@@ -58,8 +57,11 @@ function syncWave() {
   const lamReal = clamp(state.sv / state.sf, 0.01, 1000);
   const deep = state.deep;
   // drawn wavelength: deep keeps λ/2 inside the picture, shallow wants a long wave over a shallow bed
-  const lo = deep ? L.w * 0.2 : L.w * 0.4, hi = deep ? Math.min(L.w * 0.4, 2 * L.depthMax) : L.w * 0.55;
-  const raw = lamReal * L.w / SHOW_M;
+  // ONE fixed px-per-metre for every f, v and depth mode (λ on screen ∝ v/f: ×4 f → ¼ λ); only the extremes are clamped,
+  // and then the λ ruler says "tỉ lệ minh họa". Scale: the default λ (1,56 m) sits at the log-middle of the deep window.
+  const dLo = L.w * 0.08, dHi = Math.min(L.w * 0.9, 2 * L.depthMax);
+  const lo = deep ? dLo : L.w * 0.15, hi = deep ? dHi : L.w * 0.9;
+  const raw = lamReal * Math.sqrt(dLo * Math.max(dLo, dHi)) / 1.56;
   const lo2 = Math.min(lo, hi);
   P.lam = clamp(raw, lo2, hi);
   P.clamped = raw < lo2 ? -1 : raw > hi ? 1 : 0;
@@ -206,7 +208,7 @@ function annotate(ctx) {
     const nn = Math.max(0, Math.ceil((first - (w - 20)) / lam)), xb = first - nn * lam, xa = xb - lam;
     if (xa >= 6 && xb <= w - 6) {
       const [a, b] = lenParts(state.sv / state.sf);
-      ruler(ctx, xa, xb, y0 - L.amax - 34, 'λ = ' + a + ' ' + b, {size: fs, maxX: w - 4});
+      ruler(ctx, xa, xb, y0 - L.amax - 34, 'λ = ' + a + ' ' + b + (P.clamped ? ' (tỉ lệ minh họa)' : ''), {size: fs, maxX: w - 4});
     }
   }
   // direction: top-LEFT (owner, 02/12: the top-right corner belongs to the school name + fullscreen button); 20 px above the λ ruler
