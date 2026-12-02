@@ -156,6 +156,7 @@ function buildLat() {
     const u = clamp((x - c[i][0]) / (c[i + 1][0] - c[i][0]), 0, 1);
     return [c[i][1] + (c[i + 1][1] - c[i][1]) * u, c[i][2] + (c[i + 1][2] - c[i][2]) * u];
   };
+  const b0 = band(c[0][0] + 34);
   for (let k = 0; ; k++) {
     const sx = L.airL + (k + 1) * L.dx, xi = LCX + (sx - gx) / wk;
     if (xi > last[0] + 30 || latN + L.rows > cap) break;
@@ -165,7 +166,10 @@ function buildLat() {
       const sy = L.fieldTop + (j + 0.5) * L.dy, yi = LCY + (sy - gy) / wk, [yc, hf] = band(xi);
       const inCanal = Math.abs(yi - yc) <= hf - rI * 1.6 && xi <= last[0] + tilt * (yi - last[1]) - mI;
       const m = rI + 6, open = earA && xi < c[0][0] && airAt(xi, yi) && airAt(xi + m, yi) && airAt(xi - m, yi) && airAt(xi, yi + m) && airAt(xi, yi - m) && airAt(xi + m, yi + m) && airAt(xi + m, yi - m);
-      if (!inCanal && !open) continue;
+      // bridge the skin between the open air and the canal's own particles (they start at entrance + 34): the row(s) nearest the
+      // canal axis continue through the concha, so the air path into the canal has no hole (owner, 02/12)
+      const bridge = xi < c[0][0] + 34 && Math.abs(yi - b0[0]) <= b0[1] - rI * 1.6;   // exactly the rows that run on inside the canal
+      if (!inCanal && !open && !bridge) continue;
       LRX[latN] = sx - gx; LRY[latN] = sy - gy; LWX[latN] = (k + 1) * L.dx; latN++;
     }
   }
