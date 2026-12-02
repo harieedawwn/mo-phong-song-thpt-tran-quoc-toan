@@ -219,7 +219,8 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
     dlg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       dlg.hidden = true;
-      if (b.dataset.full && canFull && !view.phone) toggleFull(true);   // phones: the first-tap handler below already did it
+      // the click itself is the user gesture: always request here (a short desktop window also gets the phone shell, with a mouse)
+      if (b.dataset.full && canFull && !isFull()) toggleFull(true);
       set('muted', false);
     });
   }
@@ -337,9 +338,15 @@ export function mountShell({modes, onMode, onRestart, onToggle, onStep}) {
     document.addEventListener('fullscreenchange', syncFull); document.addEventListener('webkitfullscreenchange', syncFull);
     syncFull();
     // phones: the first tap anywhere (a user gesture) goes fullscreen + landscape lock; the CSS rotation then switches itself off
-    if (view.phone) {
-      const first = () => { removeEventListener('pointerup', first, true); toggleFull(true); };
-      addEventListener('pointerup', first, true);
+    // touchend/click are real activation events (a mouse pointerup is NOT, so fullscreen used to be refused); the "Không" button opts out
+    if (view.phone && coarseMQ.matches) {
+      const first = e => {
+        removeEventListener('touchend', first, true); removeEventListener('click', first, true);
+        const b = e.target.closest && e.target.closest('#dlg button');
+        if (b && !b.dataset.full) return;
+        if (!isFull()) toggleFull(true);
+      };
+      addEventListener('touchend', first, true); addEventListener('click', first, true);
     }
   }
 
