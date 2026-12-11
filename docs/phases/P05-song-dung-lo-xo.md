@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 21:36 UTC
 Needs: P04
 Touches: js/modes/standing.js, js/modes/standing-spring.js (new, optional), js/state.js, js/main.js (hash only)
 Model: Sonnet 5.5 · high — physics and drawing helpers already exist (standing.js formation, waves.js spring + amplitude cap), so the spec is precise; high because label placement without overlaps, the amplitude cap and 5 viewports × 2 end types × n = 1–6 are edge-case heavy
