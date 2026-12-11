@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-11T22:16Z
+Status: DONE
 Needs: P05
 Touches: js/modes/standing.js, js/modes/standing-spring.js, tools/check-spring.mjs
 Model: Sonnet 5.5 · high — verify pass in a fresh session (the builder must not grade itself); checks are scripted invariants + physics reading of screenshots, which a precise checklist makes checkable without Opus
@@ -19,3 +19,8 @@ Report only spec gaps, physics errors, overlaps/visual breakage, missing checks 
 - [ ] Found issues fixed and re-checked; `gh run list -L 1` = success if pushed.
 
 ## Log
+- DONE, no code change needed (no spring bug found). Proof: `node tools/check-spring.mjs` 1366×768, 1920×1080, 844×390, 390×844 → "OK: 24 cases" each (gap ≥ 2r+3, order never inverted, nodes < 1 px, fixed end still, free end at full amplitude, fixed/free × n=1–6 × ×1/×1,8, A max).
+- New `node tools/check-spring-ui.mjs [WxH]` → OK: 39 checks: Trên dây ↔ Trên lò xo keeps n/A/v/end/toggles/beadK and restarts at t = 0 (still playing); Phần tử đỏ / Chỉ phần tử / 3 graph toggles / n chip / ❚❚ / ⏭ / ↻ / ▶ work in spring kind; graph node/antinode x = spring bead x (±0,00 px, fixed + free, n = 1,2,3,6); strain sign at every node = band colour (≈ 1000 samples, 0 wrong); strain at antinodes ≈ 0 (< 0,001 vs 0,35 at nodes).
+- Physics read in code: σ = −1 / +1, ℓ = nλ/2 / (2n−1)λ/4, sum curve only for x ≥ 2ℓ − ct (drawInc), spring arrow dir = sign(S·Td) = sign(∂u/∂t) = graph-dot arrow (dS) → same instant. Shots opened (3 sheets + 3 crops): fixed n=3, free n=3 (+ red/orange), free n=6 ×1,8, fixed n=1 @1920, phone landscape, phone portrait, Chỉ phần tử; no overlap, no inverted coil, school-name corner free; left panel of Sóng ngang and Sóng dừng (dây) intact.
+- perf (4× CPU, 390×844): standing 60,2 / standing+spring 60,2 fps. surface was 49,3 once, 54,7 on rerun (untouched mode, noise).
+- Gotcha: toggles have aria-label = tooltip, not the visible text → select with `.tg` + hasText in Playwright.
