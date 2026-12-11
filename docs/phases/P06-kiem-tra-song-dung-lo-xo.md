@@ -3,7 +3,7 @@ Needs: P05
 Touches: js/modes/standing.js, js/modes/standing-spring.js, tools/check-spring.mjs
 Model: Sonnet 5.5 · high — verify pass in a fresh session (the builder must not grade itself); checks are scripted invariants + physics reading of screenshots, which a precise checklist makes checkable without Opus
 Chain: no
-Deploy: yes (only if something was fixed) · Screenshots: ≤8
+Deploy: yes (only if something was fixed) · Screenshots: ≤8, viewed only as contact sheets (CLAUDE.md)
 Read: docs/phases/P05-song-dung-lo-xo.md (Do + Done when + Log), HANDOFF.md §Avoid
 
 Report only spec gaps, physics errors, overlaps/visual breakage, missing checks and string-mode regressions. Skip style. Paste the command output that proves each claim, then fix what you found (inside Touches).

@@ -53,6 +53,8 @@ node tools/shot.mjs <name> --page=art/driver.svg   # one SVG (or any repo file) 
 find js -name '*.js' -exec node --check {} \;   # syntax check
 ```
 Never claim something works without opening the screenshot that shows it.
+**Looking at screenshots:** never Read single PNGs one by one. Tile them: `python3 tools/contact_sheet.py shots/a.png shots/b.png … [--crop x,y,w,h] --out shots/sheet.png`, then Read only the sheet (1 image per check round).
+"Unchanged" checks are text, not eyes: `python3 tools/imgdiff.py before.png after.png` (shoot `before` from the clean checkout BEFORE editing; never start a second server/worktree for it). Run servers in the background and give every command a timeout; a command running > 3 min is stuck → kill it.
 `window.__app` exposes `play()`, `pause()`, `restart()`, `setMode(id)`, `mode`, `state`.
 
 ## Deploy check
