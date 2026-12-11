@@ -1,0 +1,28 @@
+Status: TODO
+Needs: P04
+Touches: js/modes/standing.js, js/modes/standing-spring.js (new, optional), js/state.js, js/main.js (hash only)
+Model: Sonnet 5.5 · high — physics and drawing helpers already exist (standing.js formation, waves.js spring + amplitude cap), so the spec is precise; high because label placement without overlaps, the amplitude cap and 5 viewports × 2 end types × n = 1–6 are edge-case heavy
+Chain: no
+Deploy: yes · Screenshots: ≤8 (use tools/contact_sheet-style crops if present, else open only the listed shots)
+Read: HANDOFF.md §Avoid + §State, js/modes/standing.js (whole file, 351 lines), js/modes/waves.js lines 20–60 (ringLayer, amplitude cap `ks`) and 110–160 (longitudinal beads + zigzag spring, horizontal u axis)
+
+Teacher (thầy Quốc) wants **Sóng dừng trên lò xo (sóng dọc)** inside the existing Sóng dừng mode, for Vật lí 11 KNTT Bài 13–14, taught live on a projector. String mode must stay pixel-identical.
+
+## Do
+1. **State/UI.** `state.stKind: 'string' | 'spring'` (default string). Hash `kind=spring` in main.js next to `end=free`. In `controls()`: group title `Sóng dừng`; first row `seg([['string','Trên dây'],['spring','Trên lò xo']])`, then the existing end seg (its small label: `Đầu dây` for string, `Đầu lò xo` for spring). Switching kind keeps stN, stA, stv, stEnd, graph toggles, track, beadsOnly, beadK, and restarts formation at t = 0 (same path a stEnd change uses) and keeps playing. No new menu entry, no shared CSS change.
+2. **Physics (spring).** Same u(x,t) as string, unchanged code path `uAt()`: incident (A/2)·sin(ωt − Kx) for x ≤ ct, reflected σ·(A/2)·sin(ωt − K(2ℓ − x)) for 2ℓ − x ≤ ct, σ = −1 fixed (right end = node, ℓ = nλ/2, fₙ = n·v/(2ℓ)), σ = +1 free (right end = antinode, ℓ = (2n − 1)λ/4, fₙ = (2n − 1)·v/(4ℓ)). Displacement is **along Ox**: bead i at `X_i = xc + i·dx + kS·u(i·dx, t)`, all on y = cy. Same bead count/spacing rule as string, so nodes land exactly on beads. Same auto slow-motion.
+3. **Display amplitude cap.** `kS = As/A_px` where As is clamped like waves.js: max strain = K·As ≤ min(0,8; 1 − (2r + 3)/dx) with r = current bead radius (Cỡ hạt up to ×1,8). Use the standing amplitude A (incident + reflected peak), so the transient sum never exceeds it. Beads must never touch, cross, or invert a coil for any n = 1–6, A max, beadK max, both ends.
+4. **Ends.** Left: the `driver` art rotated 90° exactly as waves.js longitudinal does (shaft pushes along Ox, amplitude L.e ≈ node). Right, fixed: a clamp post (reuse string's fixed-end art/style) holding the last bead. Right, free: **no vertical slider rod**; the last bead is a small ring sliding on a short horizontal guide rod (a thin rod with a support at its far end), leaving room for +As travel. Nothing may enter the top-right school-name corner.
+5. **Drawing.** Two-layer zigzag coil between beads as waves.js (light under-stroke + graphite line, amp 0,8·r, 5 teeth); beads via ball.js like string. `Chỉ phần tử` hides the coil, keeps beads + dashed rest rings (`ringLayer` on rest positions). `Phần tử đỏ`: red and orange beads at two adjacent antinodes, same size as others, each with its trajectory segment drawn **horizontally** (rest ± kS·A at that bead). Axis: O at the driver end, x to the right, `u` = horizontal double-headed arrow like waves.js longitudinal. The 3-wave graph above stays a graph of u(x,t) on the **same x-scale and x-origin** as the spring, so every graph node is vertically above a still bead and every graph antinode above the most-moving bead.
+6. **Paused (`annotate`, spring only).** No vertical envelope on the spring. Instead, very light bands around nodes where the coil is compressed (light orange, e.g. rgba(232,89,12,.10)) or stretched (light blue, rgba(28,126,214,.10)) — width ≈ λ/4 each side of the node, alpha ∝ |strain| at that node, skipped when |strain| is small. Pills (frameless, existing `tag/pill`): `Bụng sóng` red, `Nút sóng` blue, `Ngược pha` green between red–orange beads, `Đầu tự do = bụng` when free; λ/2 rulers antinode–antinode and node–node with `λ/2 = … cm` (Vietnamese comma); graph legend as today. Horizontal velocity arrows (← / →, from ∂u/∂t) just above beads whose speed is ≥ 30 % of max, so beads in one bó point the same way and adjacent bó opposite; keep the graph-dot arrows. Reuse string's label-collision reservation so nothing overlaps (graph, driver body, pills, rulers, school name). While still forming: same rule as string (no nút/bụng/λ/2 yet).
+7. Keep everything running-time text-free (axis letters only). No per-frame allocation (preallocate xs arrays; rings rebuilt only on resize/kind/n/beadK change). Bump version.json in the last commit.
+
+## Done when
+- [ ] `#mode=standing` (string) shots before/after are identical by eye at 1366×768 and 1920×1080 (running + paused).
+- [ ] `#mode=standing&kind=spring` and `…&kind=spring&end=free`, n = 1, 3, 6, Cỡ hạt ×1,8, A max: running + paused shots at 1366×768, 1920×1080, phone landscape and phone portrait (CSS-rotated). No overlap of beads, no inverted coils, no label overlap, school name untouched, checker exit 0 (no scrollbar, no console error).
+- [ ] A small Playwright check (add to tools/ if useful, e.g. `tools/check-spring.mjs`) at steady state over one period: bead x strictly increasing with gap ≥ 2r + 3 px; at node beads |u| < 1 px; free end: last bead moves with the max amplitude; fixed end: last bead still.
+- [ ] Switching Trên dây ↔ Trên lò xo keeps n/A/v/end/toggles and restarts formation (t = 0).
+- [ ] `node tools/shot.mjs p --perf` ≥ 50 fps for standing in both kinds (add kind=spring to the perf run if the tool takes a hash).
+- [ ] `gh run list -L 1` = success.
+
+## Log

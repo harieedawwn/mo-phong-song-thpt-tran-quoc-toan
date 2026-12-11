@@ -43,4 +43,5 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Keep this file current: after each batch of owner feedback, update Avoid/State in a few lines (English, terse).
 
 ## Next
-- P01–P04 DONE, no open phase. Next phase file = P05. Triage `docs/INBOX.md` + the owner's messages: small fixes directly in the repo (push to main, check `gh run list -L 1`), big ones → `docs/phases/P05-*.md`, then give the executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
+- 2026-12-12: teacher asked for Sóng dừng trên lò xo inside Sóng dừng (seg `Trên dây | Trên lò xo`, `&kind=spring`, longitudinal u along Ox, free end = horizontal sliding ring, NOT the string's vertical rod; paused: light compress/stretch bands at nodes + horizontal velocity arrows, no vertical envelope). Planned as P05 (build) + P06 (verify). String kind must stay identical.
+- P01–P04 DONE. Next phase file = P07. Triage `docs/INBOX.md` + the owner's messages: small fixes directly in the repo (push to main, check `gh run list -L 1`), big ones → `docs/phases/P05-*.md`, then give the executor prompt from the skill (§8) with `{project}` = "Mô phỏng sóng THPT Trần Quốc Toản".
