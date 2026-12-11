@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-11T22:16Z
 Needs: P05
 Touches: js/modes/standing.js, js/modes/standing-spring.js, tools/check-spring.mjs
 Model: Sonnet 5.5 · high — verify pass in a fresh session (the builder must not grade itself); checks are scripted invariants + physics reading of screenshots, which a precise checklist makes checkable without Opus
