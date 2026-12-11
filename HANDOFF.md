@@ -40,6 +40,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Owner's screenshots are numbered loosely (off by one); match notes to images by content. Teacher feedback can reverse earlier feedback (e.g. overlay → separate graph): the LATEST word wins, then update this file's Avoid list.
 - Raising a value for one mode via a shared helper changed all modes (slow-motion caps). Change per mode unless the owner says "mọi chế độ".
 - Sandbox: Playwright via `tools/` (`cd tools && npm i`), browser `CHROME=/usr/bin/google-chrome`; Playwright dblclick on the canvas hits the start dialog first – dispatch to `#cv` or use `&nodlg=1`.
+- 12/12: executor Read PNGs one by one and spent 15 min building origin/main on a 2nd port to prove 'string unchanged' (manager wrote 'identical by eye' + never installed the kit). Fixed: tools/contact_sheet.py + imgdiff.py, CLAUDE.md rule. Write 'unchanged' checks as imgdiff, screenshots as 1 sheet.
 - Keep this file current: after each batch of owner feedback, update Avoid/State in a few lines (English, terse).
 
 ## Next
