@@ -13,6 +13,7 @@ import {C, font, pill, text, arrow, ruler, textW} from '../draw/ink.js';
 import {ball, drawBall, BALL, ballDpr, trace} from '../draw/ball.js';
 import {loadArt} from '../art/sprite.js';
 import {ringLayer} from './waves.js';
+import {createSpring} from './standing-spring.js';
 
 const ELL = 1.2, A_MIN = 1, A_MAX = 6, V_MIN = 2, V_MAX = 12, NMAX = 512;
 const AX = 'rgba(21,24,29,.62)';
@@ -26,6 +27,7 @@ const occ = [];
 let spr = null, rings = null, postG = null, rodG = null;
 
 const free = () => state.stEnd === 'free';
+const spring = () => state.stKind === 'spring';
 const fN = () => free() ? (2 * state.stN - 1) * state.stv / (4 * ELL) : state.stN * state.stv / (2 * ELL);
 const dec = (x, d = 3) => String(+x.toPrecision(d)).replace('.', ',');
 const ORG = '#e8590c', BLU = '#1c7ed6', SUM = '#1f2a37', GRN = '#2b8a3e', RED = '#d62828';
@@ -36,17 +38,18 @@ const autoSlow = () => Math.min(1, niceSlow(fN(), 1.5));
 bus.on('change', e => {
   if (!e || state.mode !== 'standing') return;
   const k = e.key;
-  if (k === 'stN' || k === 'stEnd' || k === 'stv') set('slow', autoSlow());
-  if (k === 'stN' || k === 'stEnd' || k === 'stv' || k === 'stA') { state.t = 0; }
+  if (k === 'stN' || k === 'stEnd' || k === 'stv' || k === 'stKind') set('slow', autoSlow());
+  if (k === 'stN' || k === 'stEnd' || k === 'stv' || k === 'stA' || k === 'stKind') { state.t = 0; }
 });
 
 function layout(w, hh) {
-  const phone = w < 600, tiny = hh < 300, short = hh < 420, n = state.stN, fr = free();
+  const phone = w < 600, tiny = hh < 300, short = hh < 420, n = state.stN, fr = free(), sp = spring();
+  L.kd = state.stKind; L.ver = (L.ver || 0) + 1;
   L.w = w; L.h = hh; L.phone = phone; L.fs = phone ? 11 : 12.5; L.n = n; L.end = state.stEnd; L.sh = shKey(); L.bk = state.beadK;
   const topR = tiny ? 34 : short ? 42 : phone ? 56 : 62, botR = tiny ? 46 : short ? 50 : phone ? 56 : 64;
   const avail = hh - topR - botR;
   const s = clamp(Math.min((avail / 2 + botR - 20) / 165, 0.2 * w / 132), 0.25, 1.0);
-  L.s = s; L.xc = Math.round(132 * s + 8); L.xR = w - 40; L.lpx = L.xR - L.xc;
+  L.s = s; L.xc = Math.round(132 * s + 8); L.xR = w - 40 - (sp ? (fr ? (phone ? 46 : 84) : 8) : 0); L.lpx = L.xR - L.xc;   // spring + free end: room for the sliding ring + guide rod
   // ONE graph above the string (never over it): half-height amax = the sum's full range; no curve on → string re-centres
   L.lanes = anyShown();
   if (L.lanes) {
@@ -58,11 +61,14 @@ function layout(w, hh) {
     L.amax = clamp(avail / 2 - 104, 16, 90);
   }
   // beads: fixed → m per bó (λ/2), free → m per λ/4; N − 1 segments → nodes land exactly on beads
-  const dxT = phone ? 17 : 28, q = fr ? 2 * n - 1 : n;
-  const m = fr ? Math.max(1, Math.round(L.lpx / q / dxT)) : Math.max(2, Math.round(L.lpx / q / dxT));
+  // spring: bigger beads need more room (spacing scales with Cỡ hạt); fixed end → even m so antinodes also sit on beads
+  const dxT = (phone ? 17 : 28) * (sp ? Math.max(1, state.beadK) : 1), q = fr ? 2 * n - 1 : n, mv = L.lpx / q / dxT;
+  const m = fr ? Math.max(1, Math.round(mv)) : sp ? Math.max(2, 2 * Math.round(mv / 2)) : Math.max(2, Math.round(mv));
   L.m = m; L.N = Math.min(NMAX, q * m + 1); L.dx = L.lpx / (L.N - 1);
   L.r = clamp(0.27 * L.dx, 4.4, 8.5) * state.beadK;
+  if (sp) L.r = Math.min(L.r, Math.max(3.5, (0.72 * L.dx - 3) / 2));   // coils must keep room to move
   L.lam = fr ? 4 * L.lpx / q : 2 * L.lpx / n; L.K = TAU / L.lam;
+  L.AsCap = sp && fr ? (phone ? 46 : 84) - L.r - 22 : 1e9;   // free end: the ring must stay on its guide rod
   for (let i = 0; i < L.N; i++) S[i] = Math.sin(L.K * i * L.dx);     // steady u = A·S·T, T = −cos ωt (both end types)
   // antinodes from the left (x px from the driver end): fixed x = λ/4 + jλ/2, free x = λ/4 + jλ/2 as well (X = ℓ − x)
   L.anti = []; L.nodes = [];
@@ -78,11 +84,12 @@ const topY = () => (driver.pt('a-top') || {y: 94}).y;
 
 function sync() {
   L.apx = state.stA / A_MAX * L.amax;
-  L.e = Math.min(2, 0.05 * L.apx);                 // driver shaft amplitude → the driver end is ≈ a node
+  L.e = Math.min(spring() ? 0.9 : 2, 0.05 * L.apx);                 // driver shaft amplitude → the driver end is ≈ a node
   const f = fN(), wt = TAU * f * state.t;
   L.T = -Math.cos(wt);                              // steady time factor of u
   L.Td = Math.sin(wt);                              // its derivative / ω (velocity sign)
   L.wt = wt; L.sg = free() ? 1 : -1;
+  if (spring()) SP.sync();
   L.ct = L.lam * f * state.t;                       // distance travelled by the incident front (px)
   L.steady = L.ct >= 2 * L.lpx - 0.01;
 }
@@ -149,8 +156,9 @@ function drawEnd(ctx) {
 
 function draw(ctx) {
   if (!L.w) return;
-  if (L.n !== state.stN || L.end !== state.stEnd || L.sh !== shKey() || L.bk !== state.beadK) layout(L.w, L.h);
+  if (L.n !== state.stN || L.end !== state.stEnd || L.sh !== shKey() || L.bk !== state.beadK || L.kd !== state.stKind) layout(L.w, L.h);
   sync();
+  if (spring()) { if (anyShown()) drawInc(ctx); SP.draw(ctx); return; }
   const {xc, dx, N, r, cy, s, amax, apx: A, e, T, lpx} = L, a = anchor();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // axes (as the rope lane of waves): Ox, u, O
@@ -199,6 +207,16 @@ function tag(ctx, t, x, y, o) {
 }
 const halfLam = () => 'λ/2 = ' + (100 * state.stv / fN() / 2).toFixed(1).replace('.', ',') + ' cm';
 
+// ruler + reserve its line and its label (inside, or beside it as ink.ruler() places it)
+function rul(ctx, x1, x2, y) {
+  const fs = L.fs;
+  ctx.font = font(fs, 700, true);
+  const tw = textW(ctx, halfLam()) + 14, inside = x2 - x1 > tw + 26, right = x2 + 10 + tw <= L.w - 4;
+  occ.push([x1, y - 10, x2, y + 10]);
+  if (!inside) occ.push(right ? [x2, y - 11, x2 + 12 + tw, y + 11] : [x1 - 12 - tw, y - 11, x1, y + 11]);
+  ruler(ctx, x1, x2, y, halfLam(), {size: fs, color: C.ink, maxX: L.w - 4});
+}
+
 function readout() {
   const n = state.stN, k = free() ? 2 * n - 1 : n, f = free() ? 'λ/4' : 'λ/2';
   const note = state.slow >= 1 ? 'biên độ phóng đại' : 'làm chậm ' + slowText(state.slow) + ' · biên độ phóng đại';
@@ -208,15 +226,16 @@ function readout() {
 function annotate(ctx) {
   if (!L.w) return;
   occ.length = 0;
-  const {xc, xR, cy, fs, s, apx: A, r, lpx, K, N, dx} = L, fr = free();
+  const {xc, xR, cy, fs, s, apx: A, r, lpx, K, N, dx} = L, fr = free(), sp = spring();
   const env = X => Math.abs(fr ? Math.cos(K * X) : Math.sin(K * X));
   const oP = (fill, color = '#fff') => ({size: fs - 1, fill, stroke: fill, color});
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // driver body is not free space for labels
-  occ.push([xc - 66 * s, cy + 8, xc + 66 * s, cy + 168 * s]);
+  if (sp) occ.push([xc - 142 * s, cy - 60 * s, xc + 18 * s, cy + 60 * s]);   // driver lying on its side
+  else occ.push([xc - 66 * s, cy + 8, xc + 66 * s, cy + 168 * s]);
   // VTCB + dashed envelope ±A·|S(X)|
-  ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash(DASH); ctx.beginPath(); ctx.moveTo(xc, cy); ctx.lineTo(xR, cy); ctx.stroke();
-  ctx.setLineDash(NONE);
+  if (!sp) { ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash(DASH); ctx.beginPath(); ctx.moveTo(xc, cy); ctx.lineTo(xR, cy); ctx.stroke();
+    ctx.setLineDash(NONE); }
   // graph legend (top-left, only the curves shown) + reserve the graph area so pills stay off it
   const lanes = L.lanes, ty = lanes ? L.gy - L.amax - 14 : 0;
   if (lanes) {
@@ -234,9 +253,10 @@ function annotate(ctx) {
     occ.push([xc, L.gy - L.amax, xR, L.gy + L.amax + 6]);
   }
   if (!L.steady) {   // still forming: no nút / bụng / λ/2 yet
-    tag(ctx, 'Đang hình thành sóng dừng', xc + lpx / 2, cy + A + r + 28, {size: fs, fill: '#fff', stroke: C.ink2, color: C.ink});
+    tag(ctx, 'Đang hình thành sóng dừng', xc + lpx / 2, sp ? cy + r + 44 : cy + A + r + 28, {size: fs, fill: '#fff', stroke: C.ink2, color: C.ink});
     return;
   }
+  if (sp) { SP.annotate(ctx, rul, tag, occ); if (lanes) graphArrows(ctx); return; }
   ctx.strokeStyle = 'rgba(21,24,29,.5)'; ctx.lineWidth = 1.2; ctx.setLineDash(DASH2);
   for (const sg of [-1, 1]) {
     ctx.beginPath();
@@ -249,23 +269,15 @@ function annotate(ctx) {
   ctx.font = font(fs - 1, 700);
   // short pills when a "Ngược pha" pill must fit between two bụng pills (λ/2 apart)
   const tN = lam2 < textW(ctx, 'Nút sóng') + 22 ? 'Nút' : 'Nút sóng', tB = lam2 < textW(ctx, 'Bụng sóng') + textW(ctx, 'Ngược pha') + 44 ? 'Bụng' : 'Bụng sóng';
-  // ruler + reserve its line and its label (inside, or beside it as ink.ruler() places it)
-  const rul = (x1, x2, y) => {
-    ctx.font = font(fs, 700, true);
-    const tw = textW(ctx, halfLam()) + 14, inside = x2 - x1 > tw + 26, right = x2 + 10 + tw <= L.w - 4;
-    occ.push([x1, y - 10, x2, y + 10]);
-    if (!inside) occ.push(right ? [x2, y - 11, x2 + 12 + tw, y + 11] : [x1 - 12 - tw, y - 11, x1, y + 11]);
-    ruler(ctx, x1, x2, y, halfLam(), {size: fs, color: C.ink, maxX: L.w - 4});
-  };
   const anti = L.anti, nodes = L.nodes;
   // λ/2 rulers: antinode–antinode above (red ↔ orange), node–node below (the bó of the orange bead, else of the red one)
-  if (anti.length > 1) rul(xc + anti[0], xc + anti[1], yRa);
+  if (anti.length > 1) rul(ctx, xc + anti[0], xc + anti[1], yRa);
   const pick = anti.length > 1 ? anti[1] : anti[0];
   let b0 = -1;
   for (let j = 0; j + 1 < nodes.length; j++) if (nodes[j] < pick && nodes[j + 1] > pick) b0 = j;
   if (b0 >= 0) {
     const n0 = xc + nodes[b0], n1 = xc + nodes[b0 + 1];
-    rul(n0, n1, yRn);
+    rul(ctx, n0, n1, yRn);
   }
   // free end = antinode (replaces that bụng pill), then bụng / nút pills
   if (fr) { ctx.font = font(fs - 1, 700); const fw = textW(ctx, 'Đầu tự do = bụng') + 14; tag(ctx, 'Đầu tự do = bụng', Math.min(xR, L.w - 6 - fw / 2), yB, oP(RED)); }
@@ -286,25 +298,28 @@ function annotate(ctx) {
     const x = xs[i], y = ys[i] + dir * (r + 2);
     arrow(ctx, x, y, x, y + dir * al, {color: i === L.iR || i === L.iO ? C.track : C.ink2, width: 1.5, size: 5});
   }
-  // velocity arrows (sign of ∂u/∂t) on the graph dots: incident, reflected, sum
-  if (lanes) {
-    const {wt, ct, sg, gy} = L, half = A / 2, xi1 = Math.min(ct, lpx), xr0 = Math.max(0, 2 * lpx - ct), vm = Math.max(half, 1e-6);
-    const va = (color, x0, x1, f, vmax, g) => {
-      ctx.strokeStyle = color; ctx.fillStyle = color;
-      for (let i = 0; i < N; i += 2) {
-        const x = i * dx; if (x < x0 || x > x1) continue;
-        const v = f(x) / vmax; if (Math.abs(v) < 0.06) continue;
-        const len = 8 + 6 * Math.min(1, Math.abs(v)), dir = v > 0 ? -1 : 1, px = xc + x, py = gy - g(x) + dir * 5;
-        arrow(ctx, px, py, px, py + dir * len, {color, width: 1.4, size: 4.5});
-      }
-    };
-    const uf = {T: x => half * Math.sin(wt - K * x), R: x => sg * half * Math.sin(wt - K * (2 * lpx - x))};
-    const dT = x => half * Math.cos(wt - K * x), dR = x => sg * half * Math.cos(wt - K * (2 * lpx - x));
-    const dS = x => (x <= ct ? dT(x) : 0) + (2 * lpx - x <= ct ? dR(x) : 0);
-    if (state.stShowT) va(ORG, 0, xi1, dT, vm, uf.T);
-    if (state.stShowR) va(BLU, xr0, lpx, dR, vm, uf.R);
-    if (state.stShowS && ct > lpx) va(SUM, xr0, lpx, dS, 2 * vm, uAt);
-  }
+  if (lanes) graphArrows(ctx);
+}
+
+// velocity arrows (sign of ∂u/∂t) on the graph dots: incident, reflected, sum
+function graphArrows(ctx) {
+  const {xc, lpx, K, N, dx, apx: A} = L;
+  const {wt, ct, sg, gy} = L, half = A / 2, xi1 = Math.min(ct, lpx), xr0 = Math.max(0, 2 * lpx - ct), vm = Math.max(half, 1e-6);
+  const va = (color, x0, x1, f, vmax, g) => {
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    for (let i = 0; i < N; i += 2) {
+      const x = i * dx; if (x < x0 || x > x1) continue;
+      const v = f(x) / vmax; if (Math.abs(v) < 0.06) continue;
+      const len = 8 + 6 * Math.min(1, Math.abs(v)), dir = v > 0 ? -1 : 1, px = xc + x, py = gy - g(x) + dir * 5;
+      arrow(ctx, px, py, px, py + dir * len, {color, width: 1.4, size: 4.5});
+    }
+  };
+  const uf = {T: x => half * Math.sin(wt - K * x), R: x => sg * half * Math.sin(wt - K * (2 * lpx - x))};
+  const dT = x => half * Math.cos(wt - K * x), dR = x => sg * half * Math.cos(wt - K * (2 * lpx - x));
+  const dS = x => (x <= ct ? dT(x) : 0) + (2 * lpx - x <= ct ? dR(x) : 0);
+  if (state.stShowT) va(ORG, 0, xi1, dT, vm, uf.T);
+  if (state.stShowR) va(BLU, xr0, lpx, dR, vm, uf.R);
+  if (state.stShowS && ct > lpx) va(SUM, xr0, lpx, dS, 2 * vm, uAt);
 }
 
 function controls() {
@@ -315,10 +330,13 @@ function controls() {
     sync: () => { vVal.replaceChildren(dec(state.stv, 3), h('small', {text: 'm/s'})); }});
   const nSync = () => { nVal.textContent = 'n = ' + state.stN + ' · f = ' + num(fN()) + ' Hz'; };
   bind(nSync);
+  const endSeg = seg([['fixed', 'Hai đầu cố định'], ['free', 'Một đầu tự do']], () => state.stEnd, v => set('stEnd', v), 'Đầu dây');
+  bind(() => endSeg.setAttribute('aria-label', spring() ? 'Đầu lò xo' : 'Đầu dây'));
   const nChips = h('div', {class: 'chips g6'}, ...[1, 2, 3, 4, 5, 6].map(k => chip(String(k), () => state.stN === k, () => set('stN', k), 'sm')));
   return [
-    group('wave', 'Sóng dừng trên dây',
-      seg([['fixed', 'Hai đầu cố định'], ['free', 'Một đầu tự do']], () => state.stEnd, v => set('stEnd', v), 'Đầu dây'),
+    group('wave', 'Sóng dừng',
+      seg([['string', 'Trên dây'], ['spring', 'Trên lò xo']], () => state.stKind, v => set('stKind', v), 'Môi trường'),
+      endSeg,
       lab('freq', 'Số bụng sóng', nVal), nChips,
       lab('transverse', 'Biên độ bụng A', aVal), aS,
       lab('medium', 'Tốc độ truyền v', vVal), vS,
@@ -343,8 +361,10 @@ function probe() {
   return PR;
 }
 
+const SP = createSpring({L, S, xs, uAt, driver, DRV, anchor, topY, free, dec, ORG, BLU, GRN, RED});
+
 export default {
-  probe, id: 'standing', group: 'mech', title: 'Sóng dừng', short: 'Dừng', icon: 'standing', dropY: 0.07,
+  probe, debug: () => ({L, xs, S}), id: 'standing', group: 'mech', title: 'Sóng dừng', short: 'Dừng', icon: 'standing', dropY: 0.07,
   defaults: {get slow() { return autoSlow(); }},
   metrics: () => ({f: fN(), v: state.stv}),
   readout, controls, layout, draw, annotate, update() {}, reset() {}

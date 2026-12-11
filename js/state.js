@@ -35,6 +35,7 @@ export const state = {
   emE: true, emB: true, emArrows: true,
   // sóng dừng
   stN: 3,           // số bụng sóng (1–6)
+  stKind: 'string', // string (trên dây) | spring (trên lò xo, sóng dọc)
   stEnd: 'fixed',   // fixed (hai đầu cố định) | free (một đầu tự do)
   stA: 4,           // cm, biên độ bụng
   stv: 6,           // m/s

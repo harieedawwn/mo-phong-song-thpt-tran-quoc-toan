@@ -270,10 +270,11 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { di
 if (calm) state.playing = false;
 fx.a = state.playing ? 0 : 1;
 chipTab.hidden = !SHOW_CHIP || state.playing;
-window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), get z() { return [zs, zx, zy]; }, loc: (x, y) => loc({clientX: x, clientY: y}), play, pause, restart, setMode, get mode() { return mode.id; }, state};
+window.__app = {zoom: (z, x, y) => zoomTo(z, x, y), get z() { return [zs, zx, zy]; }, loc: (x, y) => loc({clientX: x, clientY: y}), play, pause, restart, setMode, dbg: () => mode.debug && mode.debug(), get mode() { return mode.id; }, state};
 if (/src=talker/.test(location.hash)) state.source = 'talker';   // checker / teacher link: #mode=sound&src=talker
 { const mm = /med=(air|water)/.exec(location.hash); if (mm) state.medium = mm[1]; }   // checker / teacher link: #mode=sound&med=water
 if (/end=free/.test(location.hash)) state.stEnd = 'free';          // #mode=standing&end=free
+if (/kind=spring/.test(location.hash)) state.stKind = 'spring';    // #mode=standing&kind=spring
 if (/beads=1/.test(location.hash)) state.beadsOnly = true;         // &beads=1 → Chỉ phần tử
 { const bm = /bead=([0-9.]+)/.exec(location.hash); if (bm && +bm[1] >= 0.6 && +bm[1] <= 1.8) state.beadK = +bm[1]; }   // checker: &bead=1.6 → Cỡ hạt ×1,6 (not saved)
 setMode(modeFromHash() || 'waves');

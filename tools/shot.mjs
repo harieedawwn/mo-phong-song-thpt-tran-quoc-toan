@@ -51,7 +51,7 @@ catch (e) {
 
 if (args.includes('--perf')) {
   const bad = [];
-  for (const mode of ['waves', 'sound', 'surface', 'standing', 'em']) {
+  for (const mode of ['waves', 'sound', 'surface', 'standing', 'standing&kind=spring', 'em']) {
     const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);

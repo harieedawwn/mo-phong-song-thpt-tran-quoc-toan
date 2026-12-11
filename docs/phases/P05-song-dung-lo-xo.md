@@ -1,4 +1,4 @@
-Status: CLAIMED 21:36 UTC
+Status: DONE
 Needs: P04
 Touches: js/modes/standing.js, js/modes/standing-spring.js (new, optional), js/state.js, js/main.js (hash only)
 Model: Sonnet 5.5 · high — physics and drawing helpers already exist (standing.js formation, waves.js spring + amplitude cap), so the spec is precise; high because label placement without overlaps, the amplitude cap and 5 viewports × 2 end types × n = 1–6 are edge-case heavy
@@ -26,3 +26,6 @@ Teacher (thầy Quốc) wants **Sóng dừng trên lò xo (sóng dọc)** inside
 - [ ] `gh run list -L 1` = success.
 
 ## Log
+- DONE: `state.stKind` + `&kind=spring`; new `js/modes/standing-spring.js` (draw/annotate); standing.js layout branches only for spring (string stage pixel-identical, imgdiff: only left panel changed). Spring: bead count even-m for fixed end, spacing ∝ Cỡ hạt, r capped so coils keep room, strain-capped draw scale kS, free end reserves room (xR) + guide rod, driver e ≤ 0,9 px so nodes < 1 px.
+- Checks: `node tools/check-spring.mjs WxH` (24 cases each, 1366/1920/844×390/390×844 all OK; `__app.dbg()` exposes {L,xs,S}); `tools/shot-st.mjs` helper (STEPS=60 → deterministic paused shot); perf standing+spring 60 fps (shot.mjs --perf now includes kind=spring).
+- Gotcha: hash-only goto doesn't reload the page (use about:blank first). Not tested on a real phone/projector.
