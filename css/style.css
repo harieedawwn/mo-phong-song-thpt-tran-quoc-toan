@@ -211,6 +211,8 @@ html.phone #btn-play{width:48px;height:48px;min-height:0;padding:0;border-radius
 html.phone #btn-play>span:not(.ico){display:none}
 /* school name: one small line, top-right of the stage */
 html.phone #school{right:6px;top:4px;left:auto;bottom:auto;font-size:9px;letter-spacing:0;padding:0}
+html.phone #mode-name{display:block;top:4px;left:8px;right:196px;transform:none;text-align:center;overflow:hidden;text-overflow:ellipsis;font-size:14px;letter-spacing:.01em}
+html.phone #app.drawer #mode-name{display:none}
 /* controls drawer over the stage (the wave keeps running); scrolls inside only, no visible scrollbar */
 html.phone #scrim{display:block;position:absolute;inset:0;z-index:7;background:rgba(15,31,46,.18);opacity:0;pointer-events:none;transition:opacity .2s ease}
 html.phone #app.drawer #scrim{opacity:1;pointer-events:auto}
