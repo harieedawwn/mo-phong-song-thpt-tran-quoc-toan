@@ -31,7 +31,7 @@ const spring = () => state.stKind === 'spring';
 const fN = () => free() ? (2 * state.stN - 1) * state.stv / (4 * ELL) : state.stN * state.stv / (2 * ELL);
 const dec = (x, d = 3) => String(+x.toPrecision(d)).replace('.', ',');
 const ORG = '#e8590c', BLU = '#1c7ed6', SUM = '#1f2a37', GRN = '#2b8a3e', RED = '#d62828';
-const anyShown = () => state.stShowT || state.stShowR || state.stShowS;
+const anyShown = () => !spring() && (state.stShowT || state.stShowR || state.stShowS);   // the 3-wave graph is for the string only (owner 12/12)
 const shKey = () => (state.stShowT ? 1 : 0) + (state.stShowR ? 2 : 0) + (state.stShowS ? 4 : 0);
 const autoSlow = () => Math.min(1, niceSlow(fN(), 1.5));
 // any change of n / end / v / A restarts the formation; n / end / v also re-apply the auto slow-motion
@@ -345,9 +345,9 @@ function controls() {
       h('div', {class: 'tgs'},
         toggle('target', 'Phần tử đỏ', () => state.track, v => set('track', v), 'Theo dõi hai phần tử ở hai bụng kề nhau', 'tred'),
         toggle('beads', 'Chỉ phần tử', () => state.beadsOnly, v => set('beadsOnly', v), 'Chỉ vẽ các phần tử và vị trí cân bằng'),
-        toggle('transverse', 'Sóng tới', () => state.stShowT, v => set('stShowT', v), 'Vẽ đồ thị sóng tới'),
+        ...[toggle('transverse', 'Sóng tới', () => state.stShowT, v => set('stShowT', v), 'Vẽ đồ thị sóng tới'),
         toggle('freq', 'Sóng phản xạ', () => state.stShowR, v => set('stShowR', v), 'Vẽ đồ thị sóng phản xạ'),
-        toggle('standing', 'Sóng tổng hợp', () => state.stShowS, v => set('stShowS', v), 'Vẽ đồ thị sóng tổng hợp')),
+        toggle('standing', 'Sóng tổng hợp', () => state.stShowS, v => set('stShowS', v), 'Vẽ đồ thị sóng tổng hợp')].map(b => (bind(() => { b.hidden = spring(); }), b))),
       ...beadControl())
   ];
 }
