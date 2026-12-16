@@ -14,6 +14,7 @@ Live: https://harieedawwn.github.io/mo-phong-song-thpt-tran-quoc-toan/ · Read C
 - Was annoyed by: things "done" but broken (shared CSS removed → every panel's `.seg` broke), "phase done" when work sat on a `claude/*` branch, slow-motion ranges in the thousands (exception 02/12: owner asked Sóng âm to go slower than ×50, so sound now auto-slows to ≈ 0,6 Hz on screen, up to ×10.000), clutter of overlapping dashed lines.
 
 ## Avoid (all said by the owner/teacher)
+- Sóng dừng trên lò xo, paused: no `Ngược pha` label and no horizontal velocity arrows on the coil (teacher, 16/12).
 - No text on the stage while running (only axis letters); labels/rulers only when paused.
 - Standing graph order: incident first, reflected when it starts, the sum ONLY where both exist (never before the reflected wave).
 - No overlaying incident/reflected waves ON the string (judged "sai và loạn"). Standing: one separate graph ABOVE the string with Sóng tới / Sóng phản xạ / Sóng tổng hợp, each toggleable; velocity arrows on the dots only when paused.

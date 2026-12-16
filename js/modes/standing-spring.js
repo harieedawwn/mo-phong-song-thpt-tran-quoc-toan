@@ -1,7 +1,7 @@
 // Sóng dừng trên lò xo (sóng dọc) – the same u(x,t) as the string (standing.js uAt), but displacement is ALONG Ox:
 //   bead i sits at X_i = xc + i·dx + kS·u(i·dx, t), all on y = cy.  kS scales the drawing so neighbouring beads never touch
 //   (max strain K·As ≤ min(0,8; 1 − (2r+3)/dx), as waves.js does for its spring lane).
-// Running: coil + beads + the shared 3-wave graph + axis letters only. Paused: strain bands at the nodes, pills, λ/2 rulers, velocity arrows.
+// Running: coil + beads + the shared 3-wave graph + axis letters only. Paused: strain bands at the nodes, pills, λ/2 rulers.
 import {state} from '../state.js';
 import {TAU} from '../physics.js';
 import {C, font, text, arrow, textW} from '../draw/ink.js';
@@ -105,7 +105,7 @@ export function createSpring(H) {
     occ.push([xc - 20, ay - 8, xc + 14 + 14 * L.s + 24, ay + 26]);
     ctx.font = font(fs - 1, 700);
     const lam2 = lam / 2;
-    const tN = lam2 < textW(ctx, 'Nút sóng') + 22 ? 'Nút' : 'Nút sóng', tB = lam2 < textW(ctx, 'Bụng sóng') + textW(ctx, 'Ngược pha') + 44 ? 'Bụng' : 'Bụng sóng';
+    const tN = lam2 < textW(ctx, 'Nút sóng') + 22 ? 'Nút' : 'Nút sóng', tB = lam2 < textW(ctx, 'Bụng sóng') + 22 ? 'Bụng' : 'Bụng sóng';
     if (anti.length > 1) rul(ctx, xc + anti[0], xc + anti[1], yRa);
     const pick = anti.length > 1 ? anti[1] : anti[0];
     let b0 = -1;
@@ -114,19 +114,6 @@ export function createSpring(H) {
     if (fr) { ctx.font = font(fs - 1, 700); const fw = textW(ctx, 'Đầu tự do = bụng') + 14; tag(ctx, 'Đầu tự do = bụng', Math.min(xR, L.w - 6 - fw / 2), yB, oP(RED)); }
     for (const x of anti) tag(ctx, tB, xc + x, yB, oP(RED));
     for (const x of nodes) if (x > 1) tag(ctx, tN, xc + x, yN, oP(C.rare));
-    if (state.track && anti.length > 1) {
-      const xm = xc + (anti[0] + anti[1]) / 2, o = {size: fs - 1, fill: '#fff', stroke: GRN, color: GRN};
-      if (!tag(ctx, 'Ngược pha', xm, yB, o)) tag(ctx, 'Ngược pha', xm, yRa - 26, o);
-    }
-    // horizontal velocity arrows (sign of ∂u/∂t) on beads moving ≥ 30 % of the maximum: one direction inside a bó, opposite in the next
-    let vt = Td;
-    if (Math.abs(vt) < 0.05) vt = -T;                         // at an extreme: the direction it is about to move (toward VTCB)
-    const every = dx < 15 ? 2 : 1, al = Math.max(8, Math.min(22, every * dx * 0.7)), y = cy - r - 9;
-    for (let i = 0; i < N; i += every) {
-      const Si = S[i]; if (Math.abs(Si) < 0.3) continue;
-      const dir = Si * vt > 0 ? 1 : -1, x = xs[i];
-      arrow(ctx, x - dir * al / 2, y, x + dir * al / 2, y, {color: i === L.iR || i === L.iO ? C.track : C.ink2, width: 1.5, size: 5});
-    }
   }
 
   return {sync, draw, annotate};
