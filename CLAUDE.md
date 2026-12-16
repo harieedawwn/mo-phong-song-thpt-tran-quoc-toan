@@ -41,6 +41,7 @@ Bugs/wishes from the owner: `docs/INBOX.md`. The manager chat plans phases; the 
 - **No scrollbar** (page or panels) at any checker size. **Fast on phones and in the Zalo in-app browser** (≥ 50 fps, no per-frame allocation).
 - All URLs **relative** (site lives under `/mo-phong-song-thpt-tran-quoc-toan/`). File names are case-sensitive.
 - Graphics may only get better: compare before/after screenshots; revert anything not clearly better.
+- **Branches:** every change goes straight to `main` (`git push origin HEAD:main`); never open feature branches. After `main` is pushed, delete old `claude/*` remote branches already contained in `main` (`git push origin --delete <branch>`); never delete or merge ones with unmerged commits without asking the owner.
 - Small commits, **Vietnamese commit messages**, push to `main` yourself (that deploys). Never force-push. Never commit `node_modules/` or `shots/`.
 
 ## Run & verify
